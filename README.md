@@ -17,7 +17,7 @@ Honglu Zhang, Zhiqin Fang, Ningning Zhao, Saihui Hou, Long Ma, Renwang Pei, Zhao
 
 ## Live site
 
-Hosted with GitHub Pages at: https://canoetravel.github.io/FaceCoT-Project-Page/
+Hosted with GitHub Pages at: https://olivermunson.github.io/FaceCoT-Project-Page/
 
 ## How to preview locally
 
