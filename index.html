@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceCoT — Chain-of-Thought Reasoning for Face Anti-Spoofing | CVPR 2026</title>
+<meta name="description" content="English project page and supplementary visual analysis for FaceCoT (CVPR 2026): the first large-scale Chain-of-Thought VQA dataset for Face Anti-Spoofing, with interactive dataset, method, and benchmark explorations.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top"><span class="brand-mark">FC</span> FaceCoT <span style="font-weight:500;color:var(--muted);font-size:.8rem">/ Project Page</span></a>
+    <nav class="nav-links">
+      <a href="#overview">Overview</a>
+      <a href="#dataset">Dataset</a>
+      <a href="#cot">CoT Anatomy</a>
+      <a href="#cepl">CEPL</a>
+      <a href="#results">Results</a>
+      <a href="#logitlab">Score Lab</a>
+      <a href="#demo">Demo</a>
+      <a href="#citation">Cite</a>
+    </nav>
+    <a class="nav-cta" href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">Paper ↗</a>
+  </div>
+</header>
+
+<main id="top">
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="badge"><span class="dot"></span> CVPR 2026 · arXiv:2506.01783</span>
+      <h1>Harnessing <em>Chain-of-Thought</em> Reasoning in Multimodal Large Language Models for Face Anti-Spoofing</h1>
+      <p class="authors"><b>Honglu Zhang</b> · <b>Zhiqin Fang</b> · <b>Ningning Zhao</b> · <b>Saihui Hou</b> · <b>Long Ma</b> · <b>Renwang Pei</b> · <b>Zhaofeng He</b></p>
+      <p class="affil">Beijing Normal University · Didi Chuxing · Beijing University of Posts and Telecommunications</p>
+      <div class="btn-row">
+        <a class="btn primary" href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">📄 Original Paper (arXiv) ↗</a>
+        <a class="btn dark" href="https://github.com/zhanghl0/FaceCoT" target="_blank" rel="noopener">🧠 Official Dataset ↗</a>
+        <a class="btn" href="#results">Explore Results ↓</a>
+        <a class="btn" href="#demo">▶ Demo Video</a>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="v">1.08M</div><div class="k">Structured CoT VQA samples</div></div>
+        <div class="kpi"><div class="v">14</div><div class="k">Spoofing attack subtypes</div></div>
+        <div class="kpi"><div class="v">+4.06%</div><div class="k">Avg. AUC vs. prior SOTA</div></div>
+        <div class="kpi"><div class="v">−5.00%</div><div class="k">Avg. HTER vs. prior SOTA</div></div>
+      </div>
+    </div>
+    <div class="hero-card">
+      <!-- Original custom teaser: global-to-local reasoning funnel -->
+      <svg viewBox="0 0 520 430" role="img" aria-label="Schematic illustration of the six-stage global-to-local Chain-of-Thought reasoning funnel for face anti-spoofing">
+        <defs>
+          <linearGradient id="gMain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d5afe"/><stop offset="1" stop-color="#00b3a6"/></linearGradient>
+          <linearGradient id="gSoft" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eef1ff"/><stop offset="1" stop-color="#e5fbf8"/></linearGradient>
+          <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#1e2a60" flood-opacity=".12"/></filter>
+        </defs>
+        <rect width="520" height="430" rx="16" fill="url(#gSoft)"/>
+        <text x="22" y="30" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#53628e" letter-spacing="1.2">GLOBAL → LOCAL → VERDICT</text>
+        <!-- stylized input frame -->
+        <g filter="url(#sh)">
+          <rect x="24" y="52" width="126" height="126" rx="12" fill="#fff" stroke="#d7def3"/>
+          <rect x="36" y="64" width="102" height="102" rx="8" fill="#dfe7fb"/>
+          <!-- stylized face / border cue -->
+          <rect x="46" y="74" width="82" height="82" rx="6" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 4"/>
+          <ellipse cx="87" cy="116" rx="27" ry="35" fill="#f6d9c0" stroke="#c9a487"/>
+          <path d="M60 108 Q87 90 114 108" fill="none" stroke="#5a4a42" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="77" cy="113" r="3" fill="#3c322e"/><circle cx="97" cy="113" r="3" fill="#3c322e"/>
+          <path d="M78 138 Q87 143 96 138" fill="none" stroke="#a66b62" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="50" y1="80" x2="62" y2="80" stroke="#e5484d" stroke-width="2"/>
+          <line x1="50" y1="86" x2="58" y2="86" stroke="#e5484d" stroke-width="2"/>
+          <!-- scan overlay -->
+          <rect x="36" y="64" width="102" height="18" fill="#3d5afe" opacity=".12" class="scanbeam"/>
+        </g>
+        <text x="87" y="199" text-anchor="middle" font-family="Inter,sans-serif" font-size="10" font-weight="700" fill="#6b7592">INPUT IMAGE</text>
+        <!-- arrow -->
+        <path d="M162 115 L204 115" stroke="url(#gMain)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M198 109 L206 115 L198 121" fill="none" stroke="url(#gMain)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- 6 stage ladder -->
+        <g font-family="Inter,sans-serif">
+          <g transform="translate(214,52)"><rect width="284" height="34" rx="9" fill="#fff" stroke="#dde4f7"/><circle cx="18" cy="17" r="9" fill="#3d5afe"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">1</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#141a2e">Caption</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#6b7592">global scene</text></g>
+          <g transform="translate(214,94)"><rect width="284" height="34" rx="9" fill="#fff" stroke="#dde4f7"/><circle cx="18" cy="17" r="9" fill="#4b63ff"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">2</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#141a2e">Facial Description</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#6b7592">face region</text></g>
+          <g transform="translate(214,136)"><rect width="284" height="34" rx="9" fill="#fff" stroke="#dde4f7"/><circle cx="18" cy="17" r="9" fill="#5c7aff"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">3</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#141a2e">Facial Attributes</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#6b7592">fine texture</text></g>
+          <g transform="translate(214,178)"><rect width="284" height="34" rx="9" fill="#fff" stroke="#dde4f7"/><circle cx="18" cy="17" r="9" fill="#3d8ef8"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">4</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#141a2e">Reasoning</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#6b7592">evidence fusion</text></g>
+          <g transform="translate(214,220)"><rect width="284" height="34" rx="9" fill="#fff" stroke="#dde4f7"/><circle cx="18" cy="17" r="9" fill="#00a79b"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">5</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#141a2e">Spoofing Description</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#6b7592">attack cues</text></g>
+          <g transform="translate(214,262)"><rect width="284" height="34" rx="9" fill="#141a2e"/><circle cx="18" cy="17" r="9" fill="#00b3a6"/><text x="18" y="21" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">6</text><text x="36" y="21" font-size="11.5" font-weight="700" fill="#fff">Conclusion</text><text x="272" y="21" text-anchor="end" font-size="9.5" fill="#8de6dc">binary verdict</text></g>
+        </g>
+        <!-- verdict bar -->
+        <g transform="translate(24,322)">
+          <rect width="474" height="82" rx="13" fill="#fff" stroke="#dde4f7" filter="url(#sh)"/>
+          <text x="18" y="26" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="#6b7592">INTERPRETABLE OUTPUT · 11 BENCHMARKS</text>
+          <text x="18" y="50" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#141a2e">Average AUC 97.77%</text>
+          <text x="250" y="50" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#008a80">Average HTER 6.30%</text>
+          <rect x="18" y="60" width="438" height="8" rx="4" fill="#e6eaf6"/>
+          <rect x="18" y="60" width="428" height="8" rx="4" fill="url(#gMain)"/>
+        </g>
+      </svg>
+      <div class="card-cap"><span>Redrawn schematic of the hierarchical reasoning path</span><span class="pill">Illustrative diagram</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= OVERVIEW ================= -->
+<section id="overview" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">01 / Motivation</div>
+      <h2>Why a binary label is not enough</h2>
+      <p class="lead">Presentation attacks keep changing — printed paper, screen replays, 3D masks — while most detectors still output one opaque number. FaceCoT turns anti-spoofing into a <b>visual question answering problem with explicit reasoning</b>, so a model must describe what it sees before deciding whether a face is real.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="icon">👁</div><span class="tag">Single-modality FAS</span>
+        <h3 style="margin-top:10px">Shortcut-prone texture cues</h3>
+        <p style="font-size:.87rem;color:var(--ink-2);margin:0">RGB-only classifiers latch onto device or lighting artifacts. They offer no rationale, and unseen attack modalities cause sharp drops (e.g., ViT-L reaches only 72.58% AUC on HiFiMask).</p>
+      </div>
+      <div class="card">
+        <div class="icon amber">💬</div><span class="tag amber">Zero-shot MLLM</span>
+        <h3 style="margin-top:10px">Fluent words, weak decisions</h3>
+        <p style="font-size:.87rem;color:var(--ink-2);margin:0">Prompting an off-the-shelf VLM "is this face real?" yields 17.91–19.60% average HTER, worse than the specialized I-FAS baseline (11.30%). Reasoning ability alone does not transfer to FAS.</p>
+      </div>
+      <div class="card">
+        <div class="icon teal">✦</div><span class="tag teal">FaceCoT + CEPL</span>
+        <h3 style="margin-top:10px">Supervision for how to look</h3>
+        <p style="font-size:.87rem;color:var(--ink-2);margin:0">Six structured reasoning stages teach the vision encoder which artifacts matter, then a two-stage schedule separates visual sharpening from classification. Result: 6.30% average HTER and 97.77% AUC over 11 benchmarks.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DATASET ================= -->
+<section id="dataset" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">02 / Dataset</div>
+      <h2>FaceCoT: 1.08M structured reasoning annotations</h2>
+      <p class="lead">Built on CelebA-Spoof and Wild-FAS (WFAS), the dataset pairs each image with a six-tag Chain-of-Thought answer. Explore the exact subtype composition below — a breakdown reconstructed from the paper's appendix tables.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="tabs" id="tax-tabs">
+        <button class="tab active" data-group="All">All 15 categories</button>
+        <button class="tab" data-group="Print">Print (7)</button>
+        <button class="tab" data-group="Replay">Screen Replay (3)</button>
+        <button class="tab" data-group="3D Mask">3D Mask (4)</button>
+        <button class="tab" data-group="Live">Live (1)</button>
+      </div>
+      <div class="tax-layout">
+        <div>
+          <div id="tax-rows"></div>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--accent)"></i> FaceCoT-Gold100K (100,000)</span>
+            <span><i class="swatch" style="background:var(--accent-2)"></i> FaceCoT-Silver982K (982,468)</span>
+          </div>
+        </div>
+        <div class="detail-box" id="tax-detail"></div>
+      </div>
+      <p class="note">Bar widths are scaled within the displayed subset. Gold annotations use GPT-4o with attack-specific hints plus expert calibration; Silver annotations are generated by the RL-refined caption model. Exact counts come from the paper's Appendix Table 7.</p>
+    </div>
+
+    <div class="flow-line">STEP 1 → STEP 2 → STEP 3</div>
+    <div class="steps">
+      <div class="step">
+        <div class="s-num">01 · GOLD</div>
+        <h3>GPT-4o + human-in-the-loop</h3>
+        <p>Attack-specific hints constrain the decision boundary. 98,976 of 100,000 drafts match ground truth on the first pass; 581 stubborn <i>hard cases</i> are repaired by expert annotators.</p>
+      </div>
+      <div class="step">
+        <div class="s-num">02 · CAPTION MODEL</div>
+        <h3>Rule-verifiable reinforcement tuning</h3>
+        <p>A caption model is SFT-trained on Gold100K, then optimized with two checkable rewards: <b>conclusion accuracy</b> and <b>template compliance</b>, with a KL penalty to the SFT reference.</p>
+      </div>
+      <div class="step">
+        <div class="s-num">03 · SILVER</div>
+        <h3>88% → 99.6% annotation accuracy</h3>
+        <p>RL refinement raises agreement with ground-truth labels from 88% (SFT only) to 99.6% on a 2,000-sample audit set, unlocking 982,468 additional CoT annotations.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Our reading of the design</h3>
+      <p style="font-size:.88rem;color:var(--ink-2);margin:0">The two rewards are deliberately <i>verifiable without another neural judge</i>: a regex extracts <code>&lt;Conclusion&gt;</code> for label matching and checks the six-tag skeleton for formatting. Because the RL stage trains on unlabeled target-corpus images, the caption model adapts to the exact domain it will later annotate — a key reason the 99.6% figure transfers beyond the Gold subset.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COT ANATOMY ================= -->
+<section id="cot" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">03 / Method Anatomy</div>
+      <h2>Inside the six-stage Chain-of-Thought</h2>
+      <p class="lead">The annotation template mirrors how a human examiner works: establish scene context, zoom into the face, inspect fine texture, weigh evidence, name the attack mechanism, then commit to a verdict. Click through each stage to see its role and where visual attention should land.</p>
+    </div>
+    <div class="cot-shell">
+      <div class="cot-list" id="cot-list"></div>
+      <div class="cot-stage" id="cot-stage"></div>
+    </div>
+    <p class="note">The text shown in each stage is an <b>illustrative schematic example</b> written for this project page to explain the reasoning order; it is not a copied annotation from the dataset, and no real face photograph is used.</p>
+  </div>
+</section>
+
+<!-- ================= CEPL ================= -->
+<section id="cepl" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">04 / Training Strategy</div>
+      <h2>CEPL: separate "learning to see" from "learning to decide"</h2>
+      <p class="lead">Training CoT generation and binary classification together in one stage creates task interference: the short classification target converges faster and starves the fine-grained visual reasoning objective. CoT-Enhanced Progressive Learning (CEPL) resolves this with two stages and a deliberate weight-reset trick.</p>
+    </div>
+    <div class="diagram-card">
+      <svg viewBox="0 0 1080 300" role="img" aria-label="Two-stage CEPL architecture diagram showing Visual Enhancement Pre-training followed by Multi-task Joint Training">
+        <defs><linearGradient id="arr" x1="0" x2="1"><stop offset="0" stop-color="#3d5afe"/><stop offset="1" stop-color="#00b3a6"/></linearGradient></defs>
+        <!-- Stage 1 box -->
+        <rect x="10" y="12" width="470" height="266" rx="16" fill="#f3f6ff" stroke="#d5def9"/>
+        <text x="30" y="40" font-family="ui-monospace,monospace" font-size="11" font-weight="800" fill="#3d5afe" letter-spacing="1">STAGE 1 · VISUAL ENHANCEMENT PRE-TRAINING (VEP)</text>
+        <text x="30" y="60" font-family="Inter,sans-serif" font-size="12" fill="#5b6687">Full-parameter SFT on six-stage CoT text only</text>
+        <!-- modules -->
+        <g font-family="Inter,sans-serif" font-weight="700" font-size="12">
+          <rect x="34" y="92" width="120" height="64" rx="10" fill="#141a2e"/><text x="94" y="120" text-anchor="middle" fill="#fff">Vision Encoder</text><text x="94" y="138" text-anchor="middle" fill="#8de6dc" font-size="9.5">FULL SFT ★</text>
+          <rect x="184" y="92" width="110" height="64" rx="10" fill="#fff" stroke="#ccd6f0"/><text x="239" y="120" text-anchor="middle" fill="#141a2e">Connector</text><text x="239" y="138" text-anchor="middle" fill="#6b7592" font-size="9.5">full SFT</text>
+          <rect x="324" y="92" width="130" height="64" rx="10" fill="#fff" stroke="#ccd6f0"/><text x="389" y="120" text-anchor="middle" fill="#141a2e">Language Decoder</text><text x="389" y="138" text-anchor="middle" fill="#6b7592" font-size="9.5">full SFT</text>
+          <path d="M156 124 L180 124 M296 124 L320 124" stroke="#9aa8d4" stroke-width="2.5"/>
+        </g>
+        <rect x="34" y="184" width="420" height="68" rx="10" fill="#fff" stroke="#dce3f7"/>
+        <text x="50" y="208" font-family="Inter,sans-serif" font-size="11.5" font-weight="700" fill="#141a2e">Supervision: &lt;Caption&gt; … &lt;Conclusion&gt;</text>
+        <text x="50" y="229" font-family="Inter,sans-serif" font-size="11" fill="#6b7592">Language-guided gradients sharpen sensitivity to subtle spoof artifacts.</text>
+        <!-- transfer arrow -->
+        <path d="M486 145 L578 145" stroke="url(#arr)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M568 136 L582 145 L568 154" fill="none" stroke="#00b3a6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="532" y="127" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" font-weight="800" fill="#008a80">INHERIT ★</text>
+        <!-- Stage 2 box -->
+        <rect x="590" y="12" width="480" height="266" rx="16" fill="#effbf9" stroke="#cbece7"/>
+        <text x="610" y="40" font-family="ui-monospace,monospace" font-size="11" font-weight="800" fill="#008a80" letter-spacing="1">STAGE 2 · MULTI-TASK JOINT TRAINING (MJT)</text>
+        <text x="610" y="60" font-family="Inter,sans-serif" font-size="12" fill="#527570">Keep the sharpened encoder; reset connector + LLM, then adapt with LoRA</text>
+        <g font-family="Inter,sans-serif" font-weight="700" font-size="12">
+          <rect x="614" y="92" width="120" height="64" rx="10" fill="#141a2e"/><text x="674" y="120" text-anchor="middle" fill="#fff">Vision Encoder</text><text x="674" y="138" text-anchor="middle" fill="#8de6dc" font-size="9.5">FROZEN / KEPT</text>
+          <rect x="764" y="92" width="110" height="64" rx="10" fill="#fff" stroke="#b6e2dc"/><text x="819" y="120" text-anchor="middle" fill="#141a2e">Connector</text><text x="819" y="138" text-anchor="middle" fill="#c97a00" font-size="9.5">RESET → LoRA</text>
+          <rect x="904" y="92" width="140" height="64" rx="10" fill="#fff" stroke="#b6e2dc"/><text x="974" y="120" text-anchor="middle" fill="#141a2e">Language Decoder</text><text x="974" y="138" text-anchor="middle" fill="#c97a00" font-size="9.5">RESET → LoRA</text>
+          <path d="M736 124 L760 124 M876 124 L900 124" stroke="#7ebfb7" stroke-width="2.5"/>
+        </g>
+        <rect x="614" y="184" width="430" height="68" rx="10" fill="#fff" stroke="#cde6e2"/>
+        <text x="630" y="208" font-family="Inter,sans-serif" font-size="11.5" font-weight="700" fill="#141a2e">Joint objective: CoT generation + binary real/spoof label</text>
+        <text x="630" y="229" font-family="Inter,sans-serif" font-size="11" fill="#527570">Reasoning stays intact while decision logits become calibrated.</text>
+      </svg>
+      <div class="module-pills" id="mod-pills">
+        <button class="mod-pill active" data-mod="encoder">Vision Encoder</button>
+        <button class="mod-pill" data-mod="connector">Connector</button>
+        <button class="mod-pill" data-mod="llm">Language Decoder</button>
+        <button class="mod-pill" data-mod="whyreset">Why reset at all?</button>
+      </div>
+      <div class="mod-info" id="mod-info"></div>
+    </div>
+
+    <div class="grid-2" style="margin-top:20px">
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>CEPL vs. single-stage vs. extra RL</h3><div class="sub">FaceCoT-Gold100K · lower HTER and higher AUC are better</div></div><span class="tag">Table 2</span></div>
+        <div id="chart-cepl"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>Ablations that matter</h3><div class="sub">CoT data, input resolution, and RL annotation quality</div></div><span class="tag teal">Ablations</span></div>
+        <div id="chart-ablation"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section id="results" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">05 / Experimental Analysis</div>
+      <h2>Eleven cross-domain benchmarks, re-examined</h2>
+      <p class="lead">The paper reports zero-shot cross-domain evaluation on 11 FAS datasets. Below you can inspect every published number, toggle metrics, and view our derived per-benchmark deltas against the strongest prior method (I-FAS). All values are transcribed from the paper; derived deltas are computed live.</p>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="chart-head">
+        <div><h3>Interactive benchmark explorer</h3><div class="sub">Select methods, switch between AUC and HTER, sort by gain or dataset</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="tab active" id="metric-auc" data-metric="auc">AUC (%) ↑</button>
+          <button class="tab" id="metric-hter" data-metric="hter">HTER (%) ↓</button>
+          <select id="sort-select" style="border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:.82rem;font-weight:700;background:var(--surface);color:var(--ink);font-family:var(--sans)">
+            <option value="dataset">Original order</option>
+            <option value="gain">Sort by FaceCoT gain</option>
+            <option value="ours">Sort by Ours-All</option>
+          </select>
+        </div>
+      </div>
+      <div class="chips" id="method-chips"></div>
+      <div id="chart-benchmarks"></div>
+      <div class="table-scroll" id="benchmark-table"></div>
+      <p class="note">"Reported Avg." copies the paper's average column. Note that the paper's baseline average columns for ViTAF / ViT-B / ViT-L / FLIP do not equal the arithmetic mean of their 11 per-dataset entries in Table 1; we preserve the published values without alteration. Δ is computed per benchmark against I-FAS, the strongest prior baseline.</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px">
+      <div class="card"><span class="tag amber">Unseen 3D attacks</span><h3 style="margin-top:10px">+14.13 AUC on HiFiMask</h3><p style="font-size:.86rem;color:var(--ink-2);margin:0">HiFiMask contains transparent, plaster, and resin masks absent from the source data. Ours-All reaches 91.30% AUC / 15.93% HTER vs. I-FAS 77.17% / 28.23% — a +14.13 AUC, −12.30 HTER shift.</p></div>
+      <div class="card"><span class="tag teal">Single source only</span><h3 style="margin-top:10px">96.37% AUC from CelebA alone</h3><p style="font-size:.86rem;color:var(--ink-2);margin:0">With the same CelebA-Spoof source as prior work, CoT annotations + CEPL alone beat I-FAS by +2.66% average AUC and −2.74% HTER — the gain is not merely a data-volume effect.</p></div>
+      <div class="card"><span class="tag">Data scaling</span><h3 style="margin-top:10px">Monotonic scaling with CoT volume</h3><p style="font-size:.86rem;color:var(--ink-2);margin:0">Average AUC rises 96.37% (CelebA-only) → 96.59% (Gold100K) → 97.77% (Full 1.08M), while HTER falls 8.56% → 7.65% → 6.30%.</p></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>Generalization to new backbones</h3><div class="sub">Zero-shot prompting vs. FaceCoT + CEPL fine-tuning</div></div><span class="tag">Appendix Table 9</span></div>
+        <div id="chart-backbones"></div>
+        <p class="note">Both Qwen2.5-VL-7B and MiniCPMV-2.6-8B improve substantially (HTER −10.28 and −11.61; AUC +11.97 and +10.45), suggesting the dataset teaches transferable FAS reasoning rather than backbone-specific quirks.</p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>Rose-Youtu: per-attack-type accuracy</h3><div class="sub">Zero-shot vs. FaceCoT fine-tuned, exact sample counts inside bars</div></div><span class="tag teal">Appendix Table 8</span></div>
+        <div id="chart-rose"></div>
+        <p class="note">Printed-paper quivering (Pq: 0% → 95.5%) and Lenovo LCD replay (Vl: 0% → 96.02%) show the largest jumps, while mask variants were already handled well zero-shot. Improvements span all seven cheat types rather than one dominant category.</p>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>Four-domain leave-one-out protocol</h3><div class="sub">O = OULU-NPU, C = CASIA-MFSD, I = Idiap Replay-Attack, M = MSU-MFSD</div></div><span class="tag amber">Appendix Table 10</span></div>
+        <div id="chart-dg"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head"><div><h3>Where CoT helps most: low resolution</h3><div class="sub">Same single-stage regime, 224 × 224 input</div></div><span class="tag">Appendix Table 11</span></div>
+        <div id="chart-lowres"></div>
+        <p class="note">At 224 px, adding CoT supervision cuts HTER by 5.79 points and lifts AUC by 3.63 — a larger relative gain than at 448 px (−1.42 HTER, +1.54 AUC), consistent with CoT recovering cues lost to downsampling.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LOGIT LAB ================= -->
+<section id="logitlab" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">06 / Score Derivation</div>
+      <h2>From generated tokens to a continuous FAS score</h2>
+      <p class="lead">AUC and HTER need continuous confidence scores, not hard "real/fake" strings. The paper resolves this with deterministic decoding (beam = 1) and token-level logits of the first generated token. Move the sliders below to reproduce Eq. (2) and see how a tiny logit margin can flip a decision.</p>
+    </div>
+    <div class="card lab">
+      <div>
+        <h3>First-token logit lab</h3>
+        <p style="font-size:.86rem;color:var(--ink-2);margin:0 0 8px">In the paper's convention, <code>No</code> corresponds to a real face and <code>Yes</code> to a spoof (the conclusion asks whether spoofing is present). The probability of a real face is:</p>
+        <div class="equation">p<sub>real</sub> = exp(ℓ<sub>No</sub>) / ( exp(ℓ<sub>No</sub>) + exp(ℓ<sub>Yes</sub>) )</div>
+        <div class="slider-row"><label><span>ℓ<sub>No</sub> (real / non-spoof token)</span><span id="lno-val">2.40</span></label><input type="range" id="lno" min="-5" max="5" step="0.1" value="2.4"></div>
+        <div class="slider-row"><label><span>ℓ<sub>Yes</sub> (spoof token)</span><span id="lyes-val">-1.10</span></label><input type="range" id="lyes" min="-5" max="5" step="0.1" value="-1.1"></div>
+        <div class="slider-row"><label><span>Decision threshold τ on p<sub>real</sub></span><span id="tau-val">0.50</span></label><input type="range" id="tau" min="0.1" max="0.9" step="0.01" value="0.5"></div>
+        <p class="note">Why this matters: hard-text evaluation collapses all confident predictions to 0 or 1 and cannot produce an ROC curve. Reading the first-token logits preserves a calibrated score for every image — the reason CEPL's binary head and CoT head can be evaluated side by side.</p>
+      </div>
+      <div class="score-readout">
+        <div style="font-family:var(--mono);font-size:.76rem;color:#9aa7cc;letter-spacing:.08em">P(REAL FACE)</div>
+        <div class="big" id="pval">97.10%</div>
+        <div class="verdict" id="verdict">PREDICTION: REAL</div>
+        <div class="prob-track"><div class="prob-fill" id="prob-fill" style="width:97.1%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.72rem;color:#9aa7cc;margin-top:7px"><span>← SPOOF</span><span>REAL →</span></div>
+        <div style="margin-top:16px;font-size:.78rem;color:#b8c2df;text-align:left;line-height:1.6" id="margin-note"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEMO VIDEO ================= -->
+<section id="demo" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">07 / Supplementary Walkthrough</div>
+      <h2>Visual demo: from pixels to an interpretable verdict</h2>
+      <p class="lead">We created a short animated walkthrough for this project page: it steps through the six reasoning stages on a schematic print-attack case, then visualizes the published cross-domain gains and the data-scaling trend. It is an original explanatory animation built from the paper's reported numbers — not a paper figure or a model inference recording.</p>
+    </div>
+    <div class="video-frame">
+      <video controls preload="metadata" poster="assets/demo_poster.png" aria-label="Animated walkthrough of the six-stage FaceCoT reasoning pipeline and headline benchmark results">
+        <source src="assets/facecot_walkthrough.mp4" type="video/mp4">
+        Your browser does not support embedded MP4 video. <a href="assets/facecot_walkthrough.mp4">Download the walkthrough video</a>.
+      </video>
+    </div>
+    <p class="video-caption">Demo clip · 1280 × 720 · schematic reasoning illustration + published benchmark charts (arXiv:2506.01783v3).</p>
+  </div>
+</section>
+
+<!-- ================= TAKEAWAYS / CITATION ================= -->
+<section id="citation" class="reveal">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">08 / Summary &amp; Citation</div>
+      <h2>Takeaways, limits, and how to cite</h2>
+    </div>
+    <div class="grid-3" style="margin-bottom:22px">
+      <div class="card"><span class="tag">Takeaway 1</span><h3 style="margin-top:10px">Reasoning is a training signal</h3><p style="font-size:.85rem;color:var(--ink-2);margin:0">The strongest contribution is not a new classifier head but 1.08M structured descriptions that tell a vision encoder <i>what to look at</i>.</p></div>
+      <div class="card"><span class="tag teal">Takeaway 2</span><h3 style="margin-top:10px">Staging beats joint training</h3><p style="font-size:.85rem;color:var(--ink-2);margin:0">VEP → MJT reduces task interference (−1.19% HTER, +0.68% AUC vs. single-stage), and resetting the connector + LLM preserves the sharpened encoder.</p></div>
+      <div class="card"><span class="tag amber">Limitations</span><h3 style="margin-top:10px">Coverage &amp; evaluation</h3><p style="font-size:.85rem;color:var(--ink-2);margin:0">Rare device/environment variations remain uncovered, and FaceCoT's use as a standardized benchmark for rationale quality is left to future work. Model weights and training code are still pending release.</p></div>
+    </div>
+    <div class="card">
+      <div class="chart-head">
+        <div><h3>BibTeX</h3><div class="sub">Please cite the original CVPR 2026 paper if you use FaceCoT</div></div>
+        <button class="copy-btn" id="copy-bib">Copy BibTeX</button>
+      </div>
+      <pre id="bibtex">@inproceedings{zhang2026facecot,
+  title     = {Harnessing Chain-of-Thought Reasoning in Multimodal Large Language Models for Face Anti-Spoofing},
+  author    = {Zhang, Honglu and Fang, Zhiqin and Zhao, Ningning and Hou, Saihui and Ma, Long and Pei, Renwang and He, Zhaofeng},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2026},
+  eprint    = {2506.01783},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/2506.01783}
+}</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap footer-in">
+    <div><b>FaceCoT Project Page</b> · Independent supplementary presentation for CVPR 2026 paper arXiv:2506.01783 · All quantitative results credited to the original authors.</div>
+    <div style="display:flex;gap:16px">
+      <a href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">arXiv ↗</a>
+      <a href="https://github.com/zhanghl0/FaceCoT" target="_blank" rel="noopener">Official Dataset ↗</a>
+      <a href="https://github.com/canoetravel/FaceCoT-Project-Page" target="_blank" rel="noopener">Page Source ↗</a>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
