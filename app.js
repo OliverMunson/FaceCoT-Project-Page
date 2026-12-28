@@ -1,337 +1,777 @@
-(() => {
+/* ==========================================================================
+   FaceCoT / Forensic Dossier — all interactions & procedural graphics
+   No external dependencies. All quantitative data in data.js.
+   ========================================================================== */
+(function () {
   "use strict";
   const D = window.FACECOT_DATA;
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const fmt = n => Number(n).toFixed(2);
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const NS = "http://www.w3.org/2000/svg";
+  const fmt = (n, d = 2) => Number(n).toFixed(d);
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  /* ---------- 1. Taxonomy explorer ---------- */
-  let taxGroup = "All", taxSelected = "Photo";
-  const taxRows = $("#tax-rows"), taxDetail = $("#tax-detail");
-  function renderTaxonomy() {
-    const items = D.taxonomy.filter(t => taxGroup === "All" || t.group === taxGroup);
-    const max = Math.max(...items.map(t => t.gold + t.silver));
-    taxRows.innerHTML = items.map(t => {
-      const total = t.gold + t.silver;
-      const gw = (t.gold / max) * 100, sw = (t.silver / max) * 100;
-      return `<div class="tax-row ${t.name === taxSelected ? "selected" : ""}" data-name="${esc(t.name)}">
-        <div class="tax-name">${esc(t.name)}</div>
-        <div class="bar-track"><div class="bar-gold" style="width:${gw}%"></div><div class="bar-silver" style="width:${sw}%"></div></div>
-        <div class="tax-num">${total.toLocaleString()}</div>
-      </div>`;
-    }).join("");
-    $$(".tax-row", taxRows).forEach(row => row.addEventListener("click", () => {
-      taxSelected = row.dataset.name; renderTaxonomy();
-    }));
-    const sel = D.taxonomy.find(t => t.name === taxSelected) || items[0];
-    const goldPct = (sel.gold / (sel.gold + sel.silver) * 100).toFixed(1);
-    taxDetail.innerHTML = `
-      <span class="tag ${sel.group === "Live" ? "teal" : sel.group === "3D Mask" ? "amber" : ""}">${esc(sel.group)}</span>
-      <h3 style="margin-top:10px">${esc(sel.name)}</h3>
-      <div class="hint">“${esc(sel.hint)}”</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.83rem">
-        <div><div style="color:var(--muted)">Gold100K</div><b>${sel.gold.toLocaleString()}</b></div>
-        <div><div style="color:var(--muted)">Silver982K</div><b>${sel.silver.toLocaleString()}</b></div>
-        <div><div style="color:var(--muted)">Total</div><b>${(sel.gold + sel.silver).toLocaleString()}</b></div>
-        <div><div style="color:var(--muted)">Gold share</div><b>${goldPct}%</b></div>
-      </div>`;
+  function svg(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
   }
-  $$("#tax-tabs .tab").forEach(btn => btn.addEventListener("click", () => {
-    $$("#tax-tabs .tab").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    taxGroup = btn.dataset.group;
-    const first = D.taxonomy.find(t => taxGroup === "All" || t.group === taxGroup);
-    taxSelected = first.name;
+  function seeded(seed) {
+    let x = seed >>> 0;
+    return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; };
+  }
+
+  /* ---------- reveal + nav ---------- */
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.08 });
+  $$(".reveal").forEach(e => io.observe(e));
+
+  const navLinks = $$("#nav a[href^='#']");
+  const secIO = new IntersectionObserver(entries => {
+    if (window.scrollY < 400) { navLinks.forEach(a => a.classList.remove("active")); return; }
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      navLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+    });
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  $$("main section[id]").forEach(s => secIO.observe(s));
+
+  /* ========================================================================
+     01 / HERO — procedural forensic scan + staged log
+     ======================================================================== */
+  const heroCanvas = $("#heroCanvas");
+  const hctx = heroCanvas.getContext("2d");
+  const heroTag = $("#heroCanvasTag");
+  const logLines = $$("#heroLog .log-line");
+  const heroStages = [
+    "SCAN 01 · GLOBAL SCENE",
+    "SCAN 02 · FACE CONTOUR",
+    "SCAN 03 · MICRO TEXTURE",
+    "SCAN 04 · EVIDENCE FUSION",
+    "SCAN 05 · PRINT ATTACK",
+    "VERDICT · SPOOF DETECTED"
+  ];
+  let heroActive = 0;
+  function setHeroStage(i) {
+    heroActive = i;
+    logLines.forEach((l, k) => { l.classList.toggle("on", k === i); l.classList.toggle("done", k < i); });
+    heroTag.textContent = heroStages[i];
+  }
+  setHeroStage(0);
+  let heroStepT = 0;
+
+  function drawHero(ts) {
+    const w = heroCanvas.width, h = heroCanvas.height;
+    const t = ts * 0.001;
+    hctx.clearRect(0, 0, w, h);
+    hctx.fillStyle = "#070b12";
+    hctx.fillRect(0, 0, w, h);
+
+    // fine measurement grid
+    hctx.strokeStyle = "rgba(43,57,82,.55)";
+    hctx.lineWidth = 1;
+    for (let x = 0; x <= w; x += 24) { hctx.beginPath(); hctx.moveTo(x, 0); hctx.lineTo(x, h); hctx.stroke(); }
+    for (let y = 0; y <= h; y += 24) { hctx.beginPath(); hctx.moveTo(0, y); hctx.lineTo(w, y); hctx.stroke(); }
+
+    // halftone / subpixel texture patch
+    const rand = seeded(77);
+    for (let y = 58; y < h - 58; y += 7) {
+      for (let x = 58; x < w - 58; x += 7) {
+        const dx = (x - w / 2) / 118, dy = (y - h / 2) / 148;
+        if (dx * dx + dy * dy > 1.05) continue;
+        const v = rand();
+        const r = 0.6 + v * 1.15;
+        hctx.fillStyle = v > .55 ? "rgba(55,230,188,.24)" : "rgba(111,139,255,.16)";
+        hctx.beginPath(); hctx.arc(x, y, r, 0, Math.PI * 2); hctx.fill();
+      }
+    }
+
+    // abstract face contour (no cartoon features)
+    hctx.strokeStyle = "rgba(237,241,248,.48)";
+    hctx.lineWidth = 1.4;
+    hctx.beginPath(); hctx.ellipse(w / 2, h / 2, 112, 146, 0, 0, Math.PI * 2); hctx.stroke();
+    hctx.strokeStyle = "rgba(237,241,248,.2)";
+    hctx.setLineDash([4, 5]);
+    hctx.beginPath(); hctx.moveTo(w / 2, 34); hctx.lineTo(w / 2, h - 34); hctx.moveTo(34, h / 2); hctx.lineTo(w - 34, h / 2); hctx.stroke();
+    hctx.setLineDash([]);
+
+    // landmark crosses
+    const marks = [[w/2 - 42, h/2 - 28], [w/2 + 42, h/2 - 28], [w/2, h/2 + 18], [w/2, h/2 + 62]];
+    marks.forEach(([mx, my]) => {
+      hctx.strokeStyle = "rgba(55,230,188,.75)";
+      hctx.beginPath(); hctx.moveTo(mx - 7, my); hctx.lineTo(mx + 7, my); hctx.moveTo(mx, my - 7); hctx.lineTo(mx, my + 7); hctx.stroke();
+    });
+
+    // stage-dependent ROI frame
+    const rois = [
+      [50, 50, w - 100, h - 100],
+      [w/2 - 125, h/2 - 158, 250, 316],
+      [w/2 - 70, h/2 - 60, 140, 120],
+      [w/2 - 110, h/2 - 120, 220, 240],
+      [w/2 - 90, h/2 - 40, 180, 110],
+      [50, 50, w - 100, h - 100]
+    ];
+    const [rx, ry, rw, rh] = rois[heroActive];
+    hctx.strokeStyle = heroActive === 5 ? "#ff5f52" : "#37e6bc";
+    hctx.lineWidth = 2;
+    hctx.strokeRect(rx, ry, rw, rh);
+    // corner brackets
+    const c = 12;
+    [[rx, ry, 1, 1], [rx + rw, ry, -1, 1], [rx, ry + rh, 1, -1], [rx + rw, ry + rh, -1, -1]].forEach(([x, y, sx, sy]) => {
+      hctx.lineWidth = 3;
+      hctx.beginPath(); hctx.moveTo(x, y + sy * c); hctx.lineTo(x, y); hctx.lineTo(x + sx * c, y); hctx.stroke();
+    });
+
+    // scanning beam
+    const sy = 50 + ((t * 78) % (h - 100));
+    const grad = hctx.createLinearGradient(0, sy - 22, 0, sy + 4);
+    grad.addColorStop(0, "rgba(55,230,188,0)");
+    grad.addColorStop(1, "rgba(55,230,188,.22)");
+    hctx.fillStyle = grad;
+    hctx.fillRect(40, sy - 22, w - 80, 26);
+    hctx.strokeStyle = "rgba(55,230,188,.9)";
+    hctx.lineWidth = 1;
+    hctx.beginPath(); hctx.moveTo(40, sy); hctx.lineTo(w - 40, sy); hctx.stroke();
+
+    requestAnimationFrame(drawHero);
+  }
+  requestAnimationFrame(drawHero);
+  setInterval(() => {
+    heroStepT++;
+    if (heroStepT % 2 === 0) setHeroStage((heroActive + 1) % 6);
+  }, 1700);
+
+  /* ========================================================================
+     02 / ATTACK TAXONOMY TREE
+     ======================================================================== */
+  const taxFilters = $("#taxFilters");
+  const taxTree = $("#taxTree");
+  const taxDetail = $("#taxDetail");
+  const taxCount = $("#taxCount");
+  let taxGroup = "All";
+  let taxSelected = "Photo";
+  let taxRows = [];
+
+  function renderTaxonomy() {
+    taxTree.innerHTML = "";
+    taxRows = [];
+    const groups = ["Print", "Replay", "3D Mask", "Live"];
+    const active = taxGroup === "All" ? D.taxonomy : D.taxonomy.filter(x => x.group === taxGroup);
+    const shownGroups = taxGroup === "All" ? groups : [taxGroup];
+    const rowH = shownGroups.reduce((s, g) => s + active.filter(x => x.group === g).length * 27 + 34, 18) + 24;
+    taxTree.setAttribute("viewBox", `0 0 760 ${Math.max(300, rowH)}`);
+
+    // root node
+    taxTree.appendChild(svg("rect", { x: 16, y: 18, width: 116, height: 38, fill: "#111724", stroke: "#37e6bc" }));
+    taxTree.appendChild(svg("text", { x: 74, y: 41, "text-anchor": "middle", fill: "#37e6bc", "font-size": 11, "font-weight": 700 }, "FACECOT"));
+    taxTree.appendChild(svg("text", { x: 74, y: 70, "text-anchor": "middle", fill: "#6b7891", "font-size": 9 }, "1,082,468"));
+
+    let y = 18;
+    shownGroups.forEach(g => {
+      const items = active.filter(x => x.group === g);
+      const gCount = items.reduce((s, x) => s + x.gold + x.silver, 0);
+      const gy = y + (items.length * 27) / 2 - 6;
+      taxTree.appendChild(svg("path", {
+        d: `M132 37 C 170 37, 170 ${gy}, 196 ${gy}`, fill: "none", stroke: "#2b3952", "stroke-width": 1.4
+      }));
+      taxTree.appendChild(svg("rect", { x: 196, y: gy - 15, width: 124, height: 30, fill: "#111724", stroke: "#2b3952" }));
+      taxTree.appendChild(svg("text", { x: 208, y: gy + 4, fill: g === "Live" ? "#37e6bc" : "#edf1f8", "font-size": 11, "font-weight": 600 }, g.toUpperCase()));
+      taxTree.appendChild(svg("text", { x: 310, y: gy + 4, "text-anchor": "end", fill: "#6b7891", "font-size": 9 }, (gCount / 1000).toFixed(0) + "k"));
+
+      items.forEach((item, idx) => {
+        const ry = y + idx * 27;
+        const cy = ry + 12;
+        taxTree.appendChild(svg("path", {
+          d: `M320 ${gy} C 344 ${gy}, 344 ${cy}, 366 ${cy}`, fill: "none", stroke: "#2b3952", "stroke-width": 1
+        }));
+        const sel = item.name === taxSelected;
+        const rect = svg("rect", {
+          x: 366, y: ry, width: 378, height: 24,
+          fill: sel ? "rgba(55,230,188,.12)" : "#0c1019",
+          stroke: sel ? "#37e6bc" : "#1d2738",
+          style: "cursor:pointer"
+        });
+        rect.addEventListener("click", () => { taxSelected = item.name; renderTaxonomy(); });
+        taxTree.appendChild(rect);
+        taxTree.appendChild(svg("text", { x: 378, y: ry + 16, fill: sel ? "#37e6bc" : "#edf1f8", "font-size": 10.5 }, item.name));
+        const total = item.gold + item.silver;
+        // stacked bar: gold + silver
+        const maxTotal = 392000;
+        const bw = Math.max(2, Math.min(150, (total / maxTotal) * 150));
+        const goldW = bw * (item.gold / total);
+        taxTree.appendChild(svg("rect", { x: 545, y: ry + 7, width: goldW, height: 10, fill: "#37e6bc" }));
+        taxTree.appendChild(svg("rect", { x: 545 + goldW, y: ry + 7, width: bw - goldW, height: 10, fill: "#6f8bff" }));
+        taxTree.appendChild(svg("text", { x: 732, y: ry + 16, "text-anchor": "end", fill: "#a9b5ca", "font-size": 10 }, total.toLocaleString()));
+        taxRows.push({ item, rect });
+      });
+      y += items.length * 27 + 34;
+    });
+
+    const item = D.taxonomy.find(x => x.name === taxSelected) || D.taxonomy[0];
+    const total = item.gold + item.silver;
+    const gPct = (item.gold / total * 100).toFixed(1);
+    taxCount.textContent = `${active.length} / ${D.taxonomy.length}`;
+    taxDetail.innerHTML = `
+      <div class="tag">${esc(item.group.toUpperCase())} SUBTYPE</div>
+      <h3>${esc(item.name)}</h3>
+      <div class="kv"><span>Gold (GPT-4o + expert)</span><b class="mint">${item.gold.toLocaleString()}</b></div>
+      <div class="kv"><span>Silver (RL caption model)</span><b>${item.silver.toLocaleString()}</b></div>
+      <div class="kv"><span>Combined</span><b>${total.toLocaleString()}</b></div>
+      <div class="kv"><span>Gold share</span><b>${gPct}%</b></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${gPct}%"></div></div>
+      <div class="bar-track"><div class="bar-fill silver" style="width:100%"></div></div>
+      <div class="hint-box"><span class="lbl">GOLD-ANNOTATION HINT (VERBATIM)</span>"${esc(item.hint)}"</div>
+      <p class="lab-note">Group totals: ${["Print","Replay","3D Mask","Live"].map(g => g + " " + D.taxonomy.filter(x=>x.group===g).reduce((s,x)=>s+x.gold+x.silver,0).toLocaleString()).join(" · ")}</p>
+    `;
+  }
+  taxFilters.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    $$("#taxFilters .chip").forEach(c => c.classList.toggle("on", c === b));
+    taxGroup = b.dataset.group;
     renderTaxonomy();
-  }));
+  });
   renderTaxonomy();
 
-  /* ---------- 2. Six-stage CoT anatomy ---------- */
+  /* ========================================================================
+     03 / SIX-STAGE EVIDENCE LAB
+     ======================================================================== */
   const STAGES = [
     {
-      name: "Caption", sub: "Global scene context", focus: "whole frame",
-      why: "Anchors the model in the overall capture environment — lighting, background, framing, and device context — before any local judgement. Macroscopic cues such as a screen bezel, paper edge, or unnatural illumination often appear here first.",
-      text: "<Caption>\nA front-facing portrait of a person holding a printed facial photograph up to the camera, with a visible white paper border and flat even lighting.\n</Caption>"
+      name: "Caption", xml: "<Caption>",
+      role: "Establish the global scene before touching any face detail. A held-up print or a screen in the frame is already a strong prior.",
+      quote: "A person is holding a printed photograph up to the camera; a white paper border and slightly bent edge are visible against the wall.",
+      cues: [["ok", "FRAME", "uniform white border around portrait"], ["alert", "RULE OUT", "unconstrained live capture"], ["ok", "SCALE", "full-frame context before zoom"]],
+      tag: "STAGE 01 / 06 · CAPTION", readout: "ZOOM 1.0× · FIELD: FULL FRAME", flag: "SCENE: PRINTED SURFACE"
     },
     {
-      name: "Facial Description", sub: "Localize the face", focus: "face bounding region",
-      why: "Directs attention to the facial region itself, the area most frequently imitated in presentation attacks. Isolating the face prevents the model from relying on irrelevant background statistics.",
-      text: "<Facial Description>\nThe central face shows a frontal pose with a sharply bounded oval contour; no natural depth transition is visible between the cheeks and the surrounding paper surface.\n</Facial Description>"
+      name: "Facial Description", xml: "<Facial Description>",
+      role: "Isolate the face region and describe its geometry. Flat depth transition and a rigid oval boundary hint at a 2D support.",
+      quote: "The face is bounded by an oval contour with a flat depth transition to the surrounding paper; the head outline does not change with viewpoint.",
+      cues: [["ok", "ROI", "oval face region isolated"], ["alert", "RULE OUT", "3D head parallax"], ["ok", "GEOMETRY", "rigid boundary, no depth falloff"]],
+      tag: "STAGE 02 / 06 · FACIAL DESCRIPTION", readout: "ZOOM 1.8× · FIELD: FACE ROI", flag: "DEPTH: FLAT"
     },
     {
-      name: "Facial Attributes", sub: "Fine texture & expression", focus: "skin texture, eyes, lips",
-      why: "Forces fine-grained perception of skin texture, specular highlights, eye moisture, and expression consistency — the exact micro-cues that separate a live face from a reproduction.",
-      text: "<Facial Attributes>\nSkin texture appears uniformly smoothed with halftone-like dot structure; the eyes lack wet specular highlights and the lips show printed edge aliasing rather than natural shading.\n</Facial Attributes>"
+      name: "Facial Attributes", xml: "<Facial Attributes>",
+      role: "Inspect fine texture under magnification. Halftone dots, absent specular eye highlights and printed lip edges are local artifacts.",
+      quote: "Skin shows a regular halftone dot pattern; the eyes lack wet specular highlights and the lip edge is a sharp printed boundary.",
+      cues: [["alert", "ARTIFACT", "periodic halftone dot grid"], ["alert", "ARTIFACT", "no corneal specular highlight"], ["alert", "ARTIFACT", "printed lip edge aliasing"]],
+      tag: "STAGE 03 / 06 · FACIAL ATTRIBUTES", readout: "ZOOM 4.0× · FIELD: SKIN / EYES / LIPS", flag: "TEXTURE: HALFTONE"
     },
     {
-      name: "Reasoning", sub: "Fuse global + local evidence", focus: "cross-checking all cues",
-      why: "Combines scene-level and face-level observations into a single causal argument. This is where the model weighs competing hypotheses (live vs. print) instead of jumping to a label.",
-      text: "<Reasoning>\nThe white paper border, absence of parallax or depth at the face boundary, halftone texture, and missing eye highlights jointly indicate that the camera is recording a printed photograph rather than a live person.\n</Reasoning>"
+      name: "Reasoning", xml: "<Reasoning>",
+      role: "Fuse global and local evidence. The scene prior and the local print artifacts must agree before naming an attack mechanism.",
+      quote: "Combining the paper border with halftone skin texture and missing liveness signals: the face is a 2D reproduction rather than a live person.",
+      cues: [["ok", "FUSE", "global border + local halftone"], ["ok", "FUSE", "no parallax, no micro-motion"], ["ok", "CHECK", "two independent cues agree"]],
+      tag: "STAGE 04 / 06 · REASONING", readout: "FUSION · GLOBAL + LOCAL", flag: "HYPOTHESIS: 2D PRINT"
     },
     {
-      name: "Spoofing Description", sub: "Name the attack mechanism", focus: "spoof artifact map",
-      why: "Explicitly identifies the attack category and physical mechanism. Beyond improving accuracy, this gives security operators an auditable explanation of <i>why</i> access was denied.",
-      text: "<Spoofing Description>\nA 2D print attack: a photograph of a face presented on white paper to the camera (A4 / facial-print style), with visible paper edges and no liveness signals.\n</Spoofing Description>"
+      name: "Spoofing Description", xml: "<Spoofing Description>",
+      role: "Assign the attack category and mechanism. This is what makes the verdict actionable instead of a bare yes/no.",
+      quote: "2D print attack: a facial photograph printed on paper and presented to the camera (A4 / facial-print style).",
+      cues: [["alert", "CLASS", "2D Print → Photo / A4"], ["ok", "MECHANISM", "flat printed support"], ["ok", "TAXONOMY", "one of 14 annotated subtypes"]],
+      tag: "STAGE 05 / 06 · SPOOFING DESCRIPTION", readout: "CLASSIFY · 14 SUBTYPES", flag: "ATTACK: 2D PRINT"
     },
     {
-      name: "Conclusion", sub: "Binary verdict", focus: "final decision",
-      why: "Collapses the evidence chain into a single parseable verdict used both for classification metrics and for the regex-based reward in the caption model's RL stage.",
-      text: "<Conclusion>\nYes, this is a spoofing attack. Real/No\n</Conclusion>"
+      name: "Conclusion", xml: "<Conclusion>",
+      role: "Commit to the binary verdict. In FaceCoT's convention the question asks whether spoofing is present, so Yes means attack.",
+      quote: "Yes.",
+      cues: [["alert", "VERDICT", "Yes — spoofing attack present"], ["ok", "TOKEN", "first-token Yes/No logits → p_real"], ["ok", "OUTPUT", "verdict + full reasoning chain"]],
+      tag: "STAGE 06 / 06 · CONCLUSION", readout: "VERDICT · FIRST-TOKEN LOGITS", flag: "YES / SPOOF"
     }
   ];
-  // Attention SVG with region dependent on stage index
-  const attentionShapes = [
-    `<rect x="14" y="14" width="152" height="152" rx="8" fill="none" stroke="#3d5afe" stroke-width="3" stroke-dasharray="7 4"/>`,
-    `<rect x="42" y="26" width="96" height="120" rx="14" fill="none" stroke="#3d5afe" stroke-width="3"/>`,
-    `<rect x="64" y="62" width="24" height="14" rx="6" fill="none" stroke="#f59e0b" stroke-width="2.5"/><rect x="96" y="62" width="24" height="14" rx="6" fill="none" stroke="#f59e0b" stroke-width="2.5"/><path d="M72 118 Q90 126 108 118" fill="none" stroke="#f59e0b" stroke-width="2.5"/>`,
-    `<circle cx="90" cy="90" r="52" fill="none" stroke="#00b3a6" stroke-width="2.5" stroke-dasharray="4 4"/><path d="M30 40 L150 140 M150 40 L30 140" stroke="#00b3a6" stroke-width="1" opacity=".4"/>`,
-    `<path d="M18 154 L40 130 M158 20 L136 44" stroke="#e5484d" stroke-width="3" stroke-linecap="round"/><rect x="14" y="14" width="152" height="152" rx="8" fill="none" stroke="#e5484d" stroke-width="2" stroke-dasharray="5 4"/>`,
-    `<circle cx="90" cy="90" r="66" fill="#e5484d" opacity=".12"/><text x="90" y="95" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#c62f34">SPOOF</text>`
-  ];
-  let stageIdx = 0, autoTimer = null;
-  function renderStage() {
+  const labCanvas = $("#labCanvas");
+  const lctx = labCanvas.getContext("2d");
+  let stageIdx = 0, playTimer = null;
+
+  function drawLab() {
+    const w = labCanvas.width, h = labCanvas.height;
     const s = STAGES[stageIdx];
-    $("#cot-list").innerHTML = STAGES.map((x, i) => `
-      <button class="cot-item ${i === stageIdx ? "active" : ""}" data-i="${i}">
-        <span class="ci-idx">${i + 1}</span>
-        <div><div class="ci-name">${esc(x.name)}</div><div class="ci-sub">${esc(x.sub)}</div></div>
-      </button>`).join("");
-    $$(".cot-item").forEach(b => b.addEventListener("click", () => { stageIdx = +b.dataset.i; renderStage(); }));
-    $("#cot-stage").innerHTML = `
-      <div class="stage-top"><h3>${stageIdx + 1}. ${esc(s.name)}</h3><span class="tag ${stageIdx >= 4 ? "amber" : ""}">${esc(s.focus)}</span></div>
-      <div class="stage-body">
-        <div class="attention">
-          <svg viewBox="0 0 180 180" role="img" aria-label="Attention focus: ${esc(s.focus)}">
-            <rect width="180" height="180" rx="10" fill="#e9ecf8"/>
-            <rect x="14" y="14" width="152" height="152" rx="7" fill="#fff" stroke="#d6dcf0"/>
-            <ellipse cx="90" cy="92" rx="34" ry="46" fill="#f5dbca" stroke="#c8a68b"/>
-            <path d="M56 84 Q90 62 124 84" fill="none" stroke="#68544b" stroke-width="6" stroke-linecap="round"/>
-            <circle cx="77" cy="91" r="3.5" fill="#3b312d"/><circle cx="103" cy="91" r="3.5" fill="#3b312d"/>
-            <path d="M78 122 Q90 128 102 122" fill="none" stroke="#ad726a" stroke-width="2.5" stroke-linecap="round"/>
-            ${attentionShapes[stageIdx]}
-          </svg>
-          <div class="cap">Attention: ${esc(s.focus)}</div>
-        </div>
-        <div>
-          <p class="why">${s.why}</p>
-          <div class="quotebox">${esc(s.text)}</div>
-          <div class="quote-cap">Illustrative schematic example (not a dataset sample)</div>
-        </div>
-      </div>
-      <div class="stage-ctrl">
-        <button class="mini-btn" id="cot-prev">← Previous</button>
-        <button class="mini-btn primary" id="cot-play">${autoTimer ? "⏸ Pause" : "▶ Auto-play"}</button>
-        <button class="mini-btn" id="cot-next">Next →</button>
-        <span style="margin-left:auto;font-family:var(--mono);font-size:.76rem;color:var(--muted)">${stageIdx + 1} / 6</span>
-      </div>`;
-    $("#cot-prev").onclick = () => { stageIdx = (stageIdx + 5) % 6; renderStage(); };
-    $("#cot-next").onclick = () => { stageIdx = (stageIdx + 1) % 6; renderStage(); };
-    $("#cot-play").onclick = () => {
-      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
-      else autoTimer = setInterval(() => { stageIdx = (stageIdx + 1) % 6; renderStage(); }, 2800);
-      renderStage();
-    };
-  }
-  renderStage();
+    lctx.clearRect(0, 0, w, h);
+    lctx.fillStyle = "#05070c";
+    lctx.fillRect(0, 0, w, h);
 
-  /* ---------- 3. CEPL module info ---------- */
-  const MODS = {
-    encoder: "<b>Stage 1:</b> full-parameter SFT on CoT annotations turns the vision encoder into a fine-grained artifact detector. <b>Stage 2:</b> this exact encoder is inherited — the single most important transfer in CEPL.",
-    connector: "<b>Stage 1:</b> jointly optimized with the encoder and decoder. <b>Stage 2:</b> reset to original pretrained weights and adapted with LoRA, so the freshly aligned projection does not lock in Stage-1 language behavior.",
-    llm: "<b>Stage 1:</b> full-parameter SFT on CoT text. <b>Stage 2:</b> reset to original pretrained weights and fine-tuned with LoRA on CoT + binary labels, preventing the classification task from overriding the pretrained language prior.",
-    whyreset: "If the connector and language decoder were also carried over, the Stage-2 binary loss would quickly reshape them around the short label target and undo the delicate visual–linguistic alignment built in Stage 1. Keeping only the vision encoder preserves the sharpened perception while giving the decision head a clean start."
-  };
-  function setMod(k) {
-    $$("#mod-pills .mod-pill").forEach(b => b.classList.toggle("active", b.dataset.mod === k));
-    $("#mod-info").innerHTML = MODS[k];
-  }
-  $$("#mod-pills .mod-pill").forEach(b => b.addEventListener("click", () => setMod(b.dataset.mod)));
-  setMod("encoder");
+    const zoom = [1, 1.8, 4, 2.2, 2.6, 1][stageIdx];
+    const rand = seeded(2026 + stageIdx * 31);
+    const cx = w / 2, cy = h / 2;
 
-  /* ---------- Chart helpers ---------- */
-  function groupedBarsSVG(items, opts = {}) {
-    // items: [{label, a, b, la, lb}] ; a/b are two series values (0-100 scale)
-    const W = opts.w || 680, rowH = 34, top = 26, bottom = 20, labelW = opts.labelW || 160;
-    const H = top + items.length * rowH + bottom;
-    const plotW = W - labelW - 74, maxV = opts.max || 100;
-    const cA = opts.colorA || "#3d5afe", cB = opts.colorB || "#00b3a6";
-    let out = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.aria || "Grouped bar chart")}">`;
-    // grid
-    for (let t = 0; t <= 4; t++) {
-      const x = labelW + plotW * t / 4;
-      out += `<line class="gridline" x1="${x}" y1="${top - 8}" x2="${x}" y2="${H - bottom}"/>`;
-      out += `<text class="axis" x="${x}" y="${H - 4}" text-anchor="middle">${Math.round(maxV * t / 4)}</text>`;
+    // procedural artifact field, intensity depends on stage
+    const step = stageIdx === 2 ? 9 : 12;
+    for (let y = 20; y < h - 20; y += step) {
+      for (let x = 20; x < w - 20; x += step) {
+        const dx = (x - cx) / (190 / Math.sqrt(zoom)), dy = (y - cy) / (235 / Math.sqrt(zoom));
+        const inFace = dx * dx + dy * dy < 1;
+        const v = rand();
+        if (stageIdx === 2 && inFace) {
+          // halftone dot lattice: the key print artifact
+          const gx = Math.round((x - 20) / step), gy = Math.round((y - 20) / step);
+          const r = 1.2 + 1.9 * (0.5 + 0.5 * Math.sin(gx * .9) * Math.cos(gy * .9));
+          lctx.fillStyle = "rgba(255,95,82,.62)";
+          lctx.beginPath(); lctx.arc(x, y, r, 0, Math.PI * 2); lctx.fill();
+        } else if (stageIdx === 4) {
+          // screen / print support lines
+          const on = (Math.floor(y / step) % 3 === 0);
+          lctx.fillStyle = on ? "rgba(55,230,188,.22)" : "rgba(111,139,255,.09)";
+          lctx.fillRect(x, y, step - 3, 2);
+        } else if (inFace) {
+          lctx.fillStyle = stageIdx === 5 ? "rgba(255,95,82,.20)" : "rgba(55,230,188,.16)";
+          lctx.beginPath(); lctx.arc(x, y, 1 + v * 1.2, 0, Math.PI * 2); lctx.fill();
+        } else {
+          lctx.fillStyle = "rgba(111,139,255,.08)";
+          lctx.fillRect(x, y, 1.5, 1.5);
+        }
+      }
     }
-    items.forEach((it, i) => {
-      const y = top + i * rowH;
-      const wa = Math.max(2, (it.a / maxV) * plotW), wb = Math.max(2, (it.b / maxV) * plotW);
-      out += `<text x="${labelW - 10}" y="${y + 18}" text-anchor="end" fill="#3c4663" font-size="11.5" font-weight="650">${esc(it.label)}</text>`;
-      out += `<rect x="${labelW}" y="${y + 2}" width="${wa}" height="12" rx="3" fill="${cA}"><title>${esc(it.la || "Series A")}: ${fmt(it.a)}</title></rect>`;
-      out += `<text class="val-label" x="${labelW + wa + 6}" y="${y + 12}">${fmt(it.a)}</text>`;
-      out += `<rect x="${labelW}" y="${y + 17}" width="${wb}" height="12" rx="3" fill="${cB}"><title>${esc(it.lb || "Series B")}: ${fmt(it.b)}</title></rect>`;
-      out += `<text class="val-label" x="${labelW + wb + 6}" y="${y + 27}">${fmt(it.b)}</text>`;
+
+    // face contour at current zoom
+    const rx = 190 / Math.sqrt(zoom), ry = 235 / Math.sqrt(zoom);
+    lctx.strokeStyle = stageIdx === 5 ? "rgba(255,95,82,.85)" : "rgba(237,241,248,.62)";
+    lctx.lineWidth = 1.6;
+    lctx.beginPath(); lctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); lctx.stroke();
+    lctx.strokeStyle = "rgba(237,241,248,.16)";
+    lctx.setLineDash([5, 6]);
+    lctx.beginPath(); lctx.moveTo(20, cy); lctx.lineTo(w - 20, cy); lctx.moveTo(cx, 20); lctx.lineTo(cx, h - 20); lctx.stroke();
+    lctx.setLineDash([]);
+
+    // measurement ticks
+    lctx.strokeStyle = "rgba(55,230,188,.5)";
+    for (let x = 40; x < w - 40; x += 40) {
+      lctx.beginPath(); lctx.moveTo(x, h - 42); lctx.lineTo(x, h - 34); lctx.stroke();
+    }
+    lctx.fillStyle = "#37e6bc";
+    lctx.font = "10px Consolas, monospace";
+    lctx.fillText(`MAG ${zoom.toFixed(1)}×`, 24, h - 24);
+    lctx.fillText("SYNTHETIC EVIDENCE FIELD", w - 200, h - 24);
+
+    // ROI bracket
+    const boxes = [
+      [30, 30, w - 60, h - 60],
+      [cx - rx, cy - ry, rx * 2, ry * 2],
+      [cx - 110, cy - 70, 220, 150],
+      [cx - 150, cy - 160, 300, 320],
+      [cx - 160, cy - 90, 320, 180],
+      [30, 30, w - 60, h - 60]
+    ];
+    const [bx, by, bw, bh] = boxes[stageIdx];
+    lctx.strokeStyle = stageIdx >= 4 ? "#ff5f52" : "#37e6bc";
+    lctx.lineWidth = 2;
+    lctx.strokeRect(bx, by, bw, bh);
+    const c = 18;
+    [[bx, by, 1, 1], [bx + bw, by, -1, 1], [bx, by + bh, 1, -1], [bx + bw, by + bh, -1, -1]].forEach(([x, y, sx, sy]) => {
+      lctx.lineWidth = 4;
+      lctx.beginPath(); lctx.moveTo(x, y + sy * c); lctx.lineTo(x, y); lctx.lineTo(x + sx * c, y); lctx.stroke();
     });
-    out += `</svg>`;
-    if (opts.legend) {
-      out += `<div class="legend"><span><i class="swatch" style="background:${cA}"></i> ${esc(opts.legend[0])}</span><span><i class="swatch" style="background:${cB}"></i> ${esc(opts.legend[1])}</span></div>`;
-    }
-    return out;
   }
 
-  /* ---------- 4. CEPL + ablations charts ---------- */
-  $("#chart-cepl").innerHTML = groupedBarsSVG(
-    D.cepl.map(c => ({ label: c.name, a: c.hter, b: c.auc, la: "HTER", lb: "AUC" })),
-    { aria: "CEPL ablation", labelW: 170, legend: ["HTER (%) ↓", "AUC (%) ↑"] }
-  ) + `<p class="note">CEPL vs. single-stage: <b>−1.19% HTER, +0.68% AUC</b>. Adding Stage-3 RL on already SFT-saturated data gives a small AUC bump (+0.23) with slightly higher HTER (+0.15).</p>`;
+  function setStage(i) {
+    stageIdx = (i + STAGES.length) % STAGES.length;
+    const s = STAGES[stageIdx];
+    $$("#stageTabs button").forEach((b, k) => b.classList.toggle("on", k === stageIdx));
+    $("#stageTitle").textContent = s.name;
+    $("#stageXml").textContent = s.xml;
+    $("#stageRole").textContent = s.role;
+    $("#stageQuote").textContent = "“" + s.quote + "”";
+    $("#stageEvidence").innerHTML = s.cues.map(([kind, k, v]) =>
+      `<li><b class="${kind === 'ok' ? 'ok' : ''}">${esc(k)}</b><span>${esc(v)}</span></li>`).join("");
+    $("#labStageTag").textContent = s.tag;
+    $("#labReadout").textContent = s.readout;
+    $("#labFlag").textContent = s.flag;
+    drawLab();
+  }
+  $("#stageTabs").innerHTML = STAGES.map((s, i) =>
+    `<button class="stage-tab${i === 0 ? ' on' : ''}" data-i="${i}">0${i + 1}</button>`).join("");
+  $("#stageTabs").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    stopPlay(); setStage(+b.dataset.i);
+  });
+  $("#labPrev").addEventListener("click", () => { stopPlay(); setStage(stageIdx - 1); });
+  $("#labNext").addEventListener("click", () => { stopPlay(); setStage(stageIdx + 1); });
+  function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $("#labPlay").textContent = "▶ Auto-play"; } }
+  $("#labPlay").addEventListener("click", () => {
+    if (playTimer) { stopPlay(); return; }
+    $("#labPlay").textContent = "❚❚ Pause";
+    playTimer = setInterval(() => setStage(stageIdx + 1), 2200);
+  });
+  setStage(0);
 
-  const A = D.ablations;
-  $("#chart-ablation").innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-      <div><div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px">CoT data at 448 px</div>${groupedBarsSVG(A.cot448.map(x=>({label:x.name,a:x.hter,b:x.auc})),{w:340,labelW:120,legend:["HTER ↓","AUC ↑"]})}</div>
-      <div><div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px">RL-refined CoT as training data</div>${groupedBarsSVG(A.rlData.map(x=>({label:x.name,a:x.hter,b:x.auc,la:"HTER",lb:"AUC"})),{w:340,labelW:120,colorA:"#f59e0b",colorB:"#00b3a6",legend:["HTER ↓","AUC ↑"]})}</div>
-      <div><div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px">Resolution (single-stage + CoT)</div>${groupedBarsSVG(A.resSingle.map(x=>({label:x.name,a:x.hter,b:x.auc})),{w:340,labelW:96,legend:["HTER ↓","AUC ↑"]})}</div>
-      <div><div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px">Low-resolution CoT effect</div>${groupedBarsSVG(A.lowRes.map(x=>({label:x.name,a:x.hter,b:x.auc})),{w:340,labelW:124,legend:["HTER ↓","AUC ↑"]})}</div>
-    </div>`;
+  /* ========================================================================
+     04 / RL DUAL-REWARD AUDIT SIMULATOR
+     ======================================================================== */
+  const RL_SAMPLES = [
+    {
+      id: "A / 0142", truth: "SPOOF",
+      code: "<Caption>...printed photo held to camera...</Caption> … <Spoofing Description>2D print attack</Spoofing Description> <Conclusion>Yes</Conclusion>",
+      acc: 1, fmt: 1, why: "Conclusion matches spoof label and all six tags are present. Both rewards fire."
+    },
+    {
+      id: "B / 0871", truth: "REAL",
+      code: "<Caption>...live face, outdoor light...</Caption> … <Reasoning>skin micro-texture and eye highlights present</Reasoning> <Conclusion>Yes</Conclusion>",
+      acc: 0, fmt: 1, why: "Template is valid, but the conclusion says Yes on a real face. Accuracy reward = 0 → rejected."
+    },
+    {
+      id: "C / 1105", truth: "SPOOF",
+      code: "<Caption>...phone screen replay...</Caption> <Conclusion>Yes</Conclusion>",
+      acc: 1, fmt: 0, why: "Conclusion is right, but four required XML stages are missing. Format reward = 0 → rejected."
+    },
+    {
+      id: "D / 1938", truth: "REAL",
+      code: "<Caption>...live subject...</Caption> <Facial Description>...</Facial Description> <Facial Attributes>...</Facial Attributes> <Reasoning>...</Reasoning> <Spoofing Description>none</Spoofing Description> <Conclusion>No</Conclusion>",
+      acc: 1, fmt: 1, why: "All six tags present and conclusion matches the real label. Accepted into Silver."
+    }
+  ];
+  let rlIdx = 0, rlApplied = false;
+  const auditRand = seeded(999);
+  const auditFlags = Array.from({ length: 200 }, () => auditRand() < 0.12); // 12% wrong under SFT-only
 
-  /* ---------- 5. Interactive benchmark explorer ---------- */
-  const ALL_METHODS = Object.keys(D.methods);
-  let activeMethods = new Set(["I-FAS", "Ours-CelebA", "Ours-100K", "Ours-All"]);
-  let metric = "auc", sortBy = "dataset";
-  const mi = metric === "auc" ? 1 : 0;
-  function renderChips() {
-    $("#method-chips").innerHTML = ALL_METHODS.map(m => {
-      const on = activeMethods.has(m);
-      return `<label class="chip ${on ? "" : "off"}"><input type="checkbox" value="${esc(m)}" ${on ? "checked" : ""}><span class="swatch" style="background:${MCOLOR[m]}"></span>${esc(m)}</label>`;
-    }).join("");
-    $$("#method-chips input").forEach(inp => inp.addEventListener("change", () => {
-      inp.checked ? activeMethods.add(inp.value) : activeMethods.delete(inp.value);
-      renderChips(); renderBenchmarks();
+  function renderRL() {
+    $("#rlSamples").innerHTML = RL_SAMPLES.map((s, i) => `
+      <div class="rl-sample${i === rlIdx ? ' on' : ''}" data-i="${i}">
+        <div class="rl-top"><span>CASE ${esc(s.id)}</span><span>GROUND TRUTH: ${s.truth}</span></div>
+        <div class="rl-code">${esc(s.code)}</div>
+        <div class="rl-verdict">
+          <span class="${s.acc ? 'pass' : 'fail'}">r_acc = ${s.acc}</span>
+          <span class="${s.fmt ? 'pass' : 'fail'}">r_fmt = ${s.fmt}</span>
+          <span class="${s.acc && s.fmt ? 'pass' : 'fail'}">${s.acc && s.fmt ? 'ACCEPT' : 'REJECT'}</span>
+        </div>
+      </div>`).join("");
+    const s = RL_SAMPLES[rlIdx];
+    $("#rlFormula").innerHTML = `<b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == label] = ${s.acc}<br><b>r_fmt</b> = 1[all six XML tags valid] = ${s.fmt}<br><span style="color:#a9b5ca">${esc(s.why)}</span>`;
+    drawAudit();
+  }
+  function drawAudit() {
+    const grid = $("#auditGrid");
+    grid.innerHTML = "";
+    auditFlags.forEach((bad, i) => {
+      const cell = document.createElement("div");
+      const effectiveBad = rlApplied ? (bad && (i % 9 !== 0)) : bad;
+      cell.className = "audit-cell " + (effectiveBad ? "bad" : "good");
+      cell.style.transitionDelay = (i * 1.1) + "ms";
+      grid.appendChild(cell);
+    });
+    const shown = rlApplied ? 99.6 : 88.0;
+    $("#auditAcc").textContent = shown.toFixed(1) + "%";
+    $("#auditAcc").style.color = rlApplied ? "#37e6bc" : "#ff5f52";
+    $("#auditStatus").textContent = rlApplied ? "SFT + RL" : "SFT ONLY";
+    $("#rlApply").textContent = rlApplied ? "RL applied ✓" : "Apply RL rewards →";
+  }
+  $("#rlSamples").addEventListener("click", e => {
+    const c = e.target.closest(".rl-sample"); if (!c) return;
+    rlIdx = +c.dataset.i; renderRL();
+  });
+  $("#rlApply").addEventListener("click", () => { rlApplied = true; drawAudit(); });
+  $("#rlReset").addEventListener("click", () => { rlApplied = false; drawAudit(); });
+  renderRL();
+
+  /* ========================================================================
+     05 / CEPL WEIGHT FLOW
+     ======================================================================== */
+  let ceplStage = 0;
+  function drawCEPL() {
+    const s = $("#ceplFlow");
+    s.innerHTML = "";
+    const W = 1200, H = 390;
+    // header band
+    s.appendChild(svg("rect", { x: 0, y: 0, width: W, height: 44, fill: "#0c1019" }));
+    s.appendChild(svg("text", { x: 28, y: 28, fill: ceplStage === 0 ? "#37e6bc" : "#6b7891", "font-size": 11, "font-weight": 700 }, "STAGE 1 · VISUAL ENHANCEMENT PRE-TRAINING (VEP)"));
+    s.appendChild(svg("text", { x: 620, y: 28, fill: ceplStage === 1 ? "#37e6bc" : "#6b7891", "font-size": 11, "font-weight": 700 }, "STAGE 2 · MULTI-TASK JOINT TRAINING (MJT)"));
+    s.appendChild(svg("line", { x1: 600, y1: 0, x2: 600, y2: H, stroke: "#2b3952", "stroke-dasharray": "6 6" }));
+
+    const modules = [
+      { x: 60,  label: "VISION ENCODER",  sub: "ViT / backbone" },
+      { x: 270, label: "CONNECTOR",       sub: "projection layer" },
+      { x: 480, label: "LANGUAGE DECODER",sub: "LLM" }
+    ];
+    const state = ceplStage === 0
+      ? ["FULL SFT", "FULL SFT", "FULL SFT"]
+      : ceplStage === 1
+      ? ["KEPT / FROZEN", "RESET → LoRA", "RESET → LoRA"]
+      : ["SHARPENED", "DISCARDED", "DISCARDED"];
+
+    const colX = [[60, 265, 470], [660, 865, 1070]];
+    for (let c = 0; c < 2; c++) {
+      const activeCol = (ceplStage === 0 && c === 0) || (ceplStage === 1 && c === 1);
+      for (let i = 0; i < 3; i++) {
+        const x = colX[c][i], y = 108, w = 180, h = 116;
+        const st = c === 0 ? (ceplStage === 0 ? "FULL SFT" : "COT WARM") : (ceplStage === 1 ? state[i] : "—");
+        const reset = c === 1 && ceplStage >= 1 && i > 0;
+        const frozen = c === 1 && ceplStage === 1 && i === 0;
+        const stroke = activeCol ? (reset ? "#ff5f52" : "#37e6bc") : "#2b3952";
+        const fill = activeCol ? (reset ? "rgba(255,95,82,.07)" : "rgba(55,230,188,.06)") : "#0c1019";
+        s.appendChild(svg("rect", { x, y, width: w, height: h, fill, stroke, "stroke-width": activeCol ? 1.6 : 1 }));
+        s.appendChild(svg("text", { x: x + 14, y: y + 28, fill: activeCol ? "#edf1f8" : "#6b7891", "font-size": 11, "font-weight": 700 }, modules[i].label));
+        s.appendChild(svg("text", { x: x + 14, y: y + 47, fill: "#6b7891", "font-size": 9.5 }, modules[i].sub));
+        s.appendChild(svg("line", { x1: x + 14, y1: y + 62, x2: x + w - 14, y2: y + 62, stroke: "#1d2738" }));
+        s.appendChild(svg("text", { x: x + 14, y: y + 86, fill: stroke === "#ff5f52" ? "#ff5f52" : (activeCol ? "#37e6bc" : "#6b7891"), "font-size": 10.5, "font-weight": 700 }, st));
+        if (c === 1 && ceplStage === 1 && i > 0) {
+          s.appendChild(svg("text", { x: x + 14, y: y + 104, fill: "#a9b5ca", "font-size": 9.5 }, "+ LoRA bypass (r << d)"));
+        }
+        if (frozen) s.appendChild(svg("text", { x: x + 14, y: y + 104, fill: "#a9b5ca", "font-size": 9.5 }, "inherited weights"));
+        if (i < 2) {
+          const ax = x + w, bx = colX[c][i + 1];
+          const lineColor = activeCol ? (reset ? "#ff5f52" : "#37e6bc") : "#2b3952";
+          s.appendChild(svg("path", { d: `M${ax} ${y + 58} L${bx} ${y + 58}`, stroke: lineColor, "stroke-width": 1.6, fill: "none", "marker-end": "url(#arrow)" }));
+        }
+      }
+      // supervision bar
+      s.appendChild(svg("rect", { x: colX[c][0], y: 268, width: colX[c][2] + 180 - colX[c][0], height: 74, fill: "#0c1019", stroke: "#2b3952" }));
+      s.appendChild(svg("text", { x: colX[c][0] + 16, y: 294, fill: "#37e6bc", "font-size": 10.5, "font-weight": 700 },
+        c === 0 ? "SUPERVISION: six-stage CoT text only" : "SUPERVISION: CoT generation + binary real/spoof label"));
+      s.appendChild(svg("text", { x: colX[c][0] + 16, y: 322, fill: "#a9b5ca", "font-size": 10 },
+        c === 0 ? "Language-guided gradients sharpen sensitivity to subtle spoof artifacts." : "Reset prevents the fast binary objective from overwriting the visual reasoning path."));
+    }
+    // inheritance arc from Stage 1 encoder to Stage 2 encoder
+    const arcOn = ceplStage >= 1;
+    s.appendChild(svg("path", {
+      d: "M240 108 C 240 60, 750 60, 750 108", fill: "none",
+      stroke: arcOn ? "#37e6bc" : "#2b3952", "stroke-width": arcOn ? 2 : 1,
+      "stroke-dasharray": arcOn ? "none" : "5 5"
     }));
-  }
-  const MCOLOR = {
-    "ViTAF": "#94a3c4", "ViT-B": "#8ea3ca", "ViT-L": "#7d96c3", "FLIP": "#a78bfa",
-    "I-FAS": "#f59e0b", "Ours-CelebA": "#5b8bff", "Ours-100K": "#3d5afe", "Ours-All": "#00b3a6"
-  };
-  function renderBenchmarks() {
-    const names = ALL_METHODS.filter(m => activeMethods.has(m));
-    let idxs = D.benchmarks.map((_, i) => i);
-    if (sortBy === "gain") idxs.sort((x, y) => {
-      const gx = D.methods["Ours-All"][x][mi] - D.methods["I-FAS"][x][mi];
-      const gy = D.methods["Ours-All"][y][mi] - D.methods["I-FAS"][y][mi];
-      return metric === "auc" ? gy - gx : gx - gy;
-    });
-    if (sortBy === "ours") idxs.sort((x, y) => metric === "auc" ? D.methods["Ours-All"][y][mi] - D.methods["Ours-All"][x][mi] : D.methods["Ours-All"][x][mi] - D.methods["Ours-All"][y][mi]);
+    s.appendChild(svg("text", { x: 495, y: 66, "text-anchor": "middle", fill: arcOn ? "#37e6bc" : "#6b7891", "font-size": 10 },
+      arcOn ? "INHERIT SHARPENED ENCODER" : "WEIGHTS PASS TO STAGE 2"));
+    // defs arrow
+    const defs = svg("defs");
+    const mk = svg("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" });
+    mk.appendChild(svg("path", { d: "M0 0 L10 5 L0 10 z", fill: "#37e6bc" }));
+    defs.appendChild(mk); s.appendChild(defs);
 
-    // SVG grouped horizontal bars per benchmark
-    const W = 980, labelW = 168, rowH = 12 + names.length * 13 + 12, top = 28, bottom = 22;
-    const H = top + idxs.length * rowH + bottom, plotW = W - labelW - 52;
-    const minV = metric === "auc" ? 50 : 0, maxV = 100;
-    const scale = v => Math.max(0, Math.min(1, (v - minV) / (maxV - minV))) * plotW;
-    let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Benchmark comparison across selected methods">`;
-    for (let t = 0; t <= 4; t++) {
-      const x = labelW + plotW * t / 4;
-      svg += `<line class="gridline" x1="${x}" y1="${top - 10}" x2="${x}" y2="${H - bottom}"/><text class="axis" x="${x}" y="${H - 5}" text-anchor="middle">${(minV + (maxV - minV) * t / 4).toFixed(0)}</text>`;
+    const notes = [
+      ["WHY VEP FIRST", "Training on six-tag CoT alone forces the vision encoder to localize printing halftone, screen moiré and mask seams instead of device shortcuts."],
+      ["WHY RESET", "If connector and LLM keep the Stage-1 weights, the short binary label converges quickly and suppresses long CoT generation. Resetting + LoRA protects the reasoning path."],
+      ["MEASURED EFFECT", "On FaceCoT-Gold100K: single-stage MJT 8.84% HTER / 95.91% AUC vs. CEPL 7.65% / 96.59% (−1.19 HTER, +0.68 AUC)."]
+    ];
+    $("#ceplNotes").innerHTML = notes.map(([h, p]) => `<div class="cepl-note"><h4>${h}</h4><p>${p}</p></div>`).join("");
+    $("#ceplAblation").innerHTML = D.cepl.map((r, i) => `
+      <div class="abl-row${i === 1 ? ' best' : ''}"><span>${esc(r.name)}</span>
+      <b>${fmt(r.hter)}% HTER &nbsp;·&nbsp; ${fmt(r.auc)}% AUC</b>
+      <span style="color:#6b7891">${esc(r.note)}</span></div>`).join("");
+  }
+  $("#ceplControls").addEventListener("click", e => {
+    const b = e.target.closest(".cepl-stage"); if (!b) return;
+    ceplStage = +b.dataset.stage;
+    $$("#ceplControls .cepl-stage").forEach(x => x.classList.toggle("on", x === b));
+    drawCEPL();
+  });
+  drawCEPL();
+
+  /* ========================================================================
+     06 / RESULTS — paired slope & full heatmap
+     ======================================================================== */
+  let resView = "slope", resMetric = "auc";
+  const METHODS = Object.keys(D.methods);
+  const B = D.benchmarks;
+  const colorOf = {
+    "ViTAF": "#5c6a85", "ViT-B": "#6b7b99", "ViT-L": "#7f8fb0", "FLIP": "#96a4c0",
+    "I-FAS": "#f5b942", "Ours-CelebA": "#5c9df0", "Ours-100K": "#37e6bc", "Ours-All": "#37e6bc"
+  };
+
+  function drawSlope() {
+    const s = $("#resChart");
+    s.innerHTML = "";
+    const W = 1200, H = 540, L = 78, R = 150, T = 46, BOT = 60;
+    const mi = resMetric === "auc" ? 1 : 0;
+    const all = B.map((_, i) => D.methods["I-FAS"][i][mi]).concat(B.map((_, i) => D.methods["Ours-All"][i][mi]));
+    const vmin = resMetric === "auc" ? Math.floor(Math.min(...all) - 3) : 0;
+    const vmax = resMetric === "auc" ? 100 : Math.ceil(Math.max(...all) + 3);
+    const yOf = v => T + (vmax - v) / (vmax - vmin) * (H - T - BOT);
+    const x1 = 250, x2 = 900;
+
+    // axes
+    [x1, x2].forEach((x, k) => {
+      s.appendChild(svg("line", { x1: x, y1: T, x2: x, y2: H - BOT, stroke: "#2b3952" }));
+      s.appendChild(svg("text", { x, y: T - 14, "text-anchor": "middle", fill: k === 0 ? "#f5b942" : "#37e6bc", "font-size": 11, "font-weight": 700 },
+        k === 0 ? "PRIOR SOTA · I-FAS" : "FACECOT + CEPL · OURS-ALL"));
+    });
+    for (let v = Math.ceil(vmin / 10) * 10; v <= vmax; v += (resMetric === "auc" ? 10 : 5)) {
+      const y = yOf(v);
+      s.appendChild(svg("line", { x1: L, y1: y, x2: W - R, y2: y, stroke: "#1d2738", "stroke-dasharray": "3 5" }));
+      s.appendChild(svg("text", { x: L - 10, y: y + 4, "text-anchor": "end", fill: "#6b7891", "font-size": 10 }, v + "%"));
     }
-    idxs.forEach((bi, r) => {
-      const y0 = top + r * rowH;
-      svg += `<text x="${labelW - 10}" y="${y0 + rowH / 2 + 4}" text-anchor="end" fill="#2a3352" font-size="11" font-weight="700">${esc(D.benchmarks[bi])}</text>`;
-      names.forEach((m, k) => {
-        const val = D.methods[m][bi][mi];
-        const bw = Math.max(2, scale(val));
-        const yy = y0 + 4 + k * 13;
-        svg += `<rect x="${labelW}" y="${yy}" width="${bw}" height="9.5" rx="2.5" fill="${MCOLOR[m]}"><title>${esc(m)} on ${esc(D.benchmarks[bi])}: ${fmt(val)}%</title></rect>`;
-        svg += `<text class="val-label" x="${labelW + bw + 5}" y="${yy + 8}" style="font-size:8.5px">${val.toFixed(1)}</text>`;
+
+    B.forEach((name, i) => {
+      const a = D.methods["I-FAS"][i][mi], b = D.methods["Ours-All"][i][mi];
+      const ya = yOf(a), yb = yOf(b);
+      const improved = resMetric === "auc" ? b > a : b < a;
+      const stroke = improved ? "#37e6bc" : "#ff5f52";
+      const g = svg("g", { style: "cursor:pointer" });
+      const line = svg("path", { d: `M${x1} ${ya} C ${x1 + 230} ${ya}, ${x2 - 230} ${yb}, ${x2} ${yb}`, fill: "none", stroke, "stroke-width": 2, opacity: .78 });
+      g.appendChild(line);
+      g.appendChild(svg("circle", { cx: x1, cy: ya, r: 4.2, fill: "#f5b942" }));
+      g.appendChild(svg("circle", { cx: x2, cy: yb, r: 4.2, fill: stroke }));
+      const delta = resMetric === "auc" ? (b - a) : (a - b);
+      const mid = (ya + yb) / 2;
+      const lbl = svg("text", { x: x2 + 18, y: yb + 4, fill: "#a9b5ca", "font-size": 10.5 }, name);
+      const dl = svg("text", { x: x1 - 12, y: mid + 4, "text-anchor": "end", fill: stroke, "font-size": 10 },
+        (delta >= 0 ? "+" : "") + fmt(delta) + " " + (resMetric === "auc" ? "AUC" : "HTER↓"));
+      g.appendChild(lbl); g.appendChild(dl);
+      g.addEventListener("mouseenter", () => { line.setAttribute("stroke-width", 4); line.setAttribute("opacity", 1); lbl.setAttribute("fill", "#37e6bc"); });
+      g.addEventListener("mouseleave", () => { line.setAttribute("stroke-width", 2); line.setAttribute("opacity", .78); lbl.setAttribute("fill", "#a9b5ca"); });
+      s.appendChild(g);
+    });
+    $("#resLegend").innerHTML = `<span><i style="background:#37e6bc"></i>Improved by FaceCoT + CEPL</span><span><i style="background:#ff5f52"></i>Regressed</span><span><i style="background:#f5b942"></i>I-FAS baseline</span><span>Hover a line to highlight · Δ relative to I-FAS</span>`;
+  }
+
+  function drawHeatmap() {
+    const s = $("#resChart");
+    s.innerHTML = "";
+    const W = 1200, H = 540, L = 150, T = 52, CW = 92, CH = 50;
+    const mi = resMetric === "auc" ? 1 : 0;
+    const vals = METHODS.flatMap(m => B.map((_, i) => D.methods[m][i][mi]));
+    const vmin = Math.min(...vals), vmax = Math.max(...vals);
+    const norm = v => (v - vmin) / (vmax - vmin || 1);
+
+    s.appendChild(svg("text", { x: L, y: T - 16, fill: "#37e6bc", "font-size": 10, "font-weight": 700 },
+      resMetric === "auc" ? "AUC (%) — HIGHER IS BETTER" : "HTER (%) — LOWER IS BETTER"));
+    B.forEach((b, j) => {
+      const x = L + j * CW;
+      s.appendChild(svg("text", { x: x + CW / 2, y: T + CH * METHODS.length + 22, "text-anchor": "middle", fill: "#a9b5ca", "font-size": 9 },
+        b.replace("-", "-\n").split("\n")[0]));
+      s.appendChild(svg("text", { x: x + CW / 2, y: T + CH * METHODS.length + 35, "text-anchor": "middle", fill: "#6b7891", "font-size": 8.5 },
+        b.includes("-") ? b.split("-").slice(1).join("-") : ""));
+    });
+    METHODS.forEach((m, i) => {
+      const y = T + i * CH;
+      s.appendChild(svg("text", { x: L - 12, y: y + CH / 2 + 4, "text-anchor": "end", fill: m.startsWith("Ours") ? "#37e6bc" : "#a9b5ca", "font-size": 10.5, "font-weight": m.startsWith("Ours") ? 700 : 400 }, m));
+      B.forEach((_, j) => {
+        const v = D.methods[m][j][mi];
+        const n = resMetric === "auc" ? norm(v) : 1 - norm(v);
+        const a = 0.10 + n * 0.72;
+        const x = L + j * CW;
+        const cell = svg("rect", { x, y, width: CW - 3, height: CH - 3, fill: `rgba(55,230,188,${a.toFixed(3)})`, stroke: "#1d2738", style: "cursor:pointer" });
+        const t = svg("text", { x: x + (CW - 3) / 2, y: y + CH / 2 + 4, "text-anchor": "middle", fill: n > .55 ? "#06110e" : "#edf1f8", "font-size": 10.5 }, fmt(v, 1));
+        const title = svg("title", {}, `${m} · ${B[j]} · ${resMetric.toUpperCase()} ${fmt(v)} · Δ vs I-FAS ${fmt(resMetric === "auc" ? v - D.methods["I-FAS"][j][mi] : D.methods["I-FAS"][j][mi] - v)}`);
+        cell.appendChild(title);
+        s.appendChild(cell); s.appendChild(t);
       });
     });
-    svg += `</svg>`;
-    $("#chart-benchmarks").innerHTML = svg;
-
-    // table with exact values + delta
-    let html = `<table><thead><tr><th>Benchmark</th>` + names.map(m => `<th>${esc(m)}</th>`).join("") + `<th>Δ Ours-All vs I-FAS</th></tr></thead><tbody>`;
-    idxs.forEach(bi => {
-      const d = D.methods["Ours-All"][bi][mi] - D.methods["I-FAS"][bi][mi];
-      const good = metric === "auc" ? d >= 0 : d <= 0;
-      const sign = d > 0 ? "+" : "";
-      html += `<tr><td>${esc(D.benchmarks[bi])}</td>` + names.map(m => `<td>${fmt(D.methods[m][bi][mi])}</td>`).join("") +
-        `<td class="${good ? "pos" : "neg"}">${sign}${d.toFixed(2)}</td></tr>`;
-    });
-    html += `<tr class="delta"><td><b>Reported Avg.</b></td>` + names.map(m => `<td><b>${fmt(D.methods[m][11][mi])}</b></td>`).join("") +
-      `<td class="pos"><b>${D.methods["Ours-All"][11][mi] - D.methods["I-FAS"][11][mi] > 0 ? "+" : ""}${(D.methods["Ours-All"][11][mi] - D.methods["I-FAS"][11][mi]).toFixed(2)}</b></td></tr>`;
-    html += `</tbody></table>`;
-    $("#benchmark-table").innerHTML = html;
+    $("#resLegend").innerHTML = `<span>Cell = published value · tooltip = Δ vs. I-FAS</span><span>Brighter = ${resMetric === "auc" ? "higher AUC" : "lower HTER"}</span>`;
   }
-  $$("#metric-auc,#metric-hter").forEach(b => b.addEventListener("click", () => {
-    $$("#metric-auc,#metric-hter").forEach(x => x.classList.remove("active"));
-    b.classList.add("active"); metric = b.dataset.metric; renderBenchmarks();
-  }));
-  $("#sort-select").addEventListener("change", e => { sortBy = e.target.value; renderBenchmarks(); });
-  renderChips(); renderBenchmarks();
 
-  /* ---------- 6. Supplementary comparison charts ---------- */
-  $("#chart-backbones").innerHTML = groupedBarsSVG(
-    D.backbones.map(x => ({ label: `${x.name}\n${x.mode}`.replace("\n", " · "), a: x.hter, b: x.auc, la: "HTER", lb: "AUC" })),
-    { w: 520, labelW: 215, legend: ["HTER (%) ↓", "AUC (%) ↑"] }
-  );
-  const roseShort = {
-    Mc: "cut-eye/mouth mask", Mf: "full-face mask", Mu: "upper-cut mask",
-    Pq: "quivering print", Ps: "still print", Vl: "Lenovo LCD replay", Vm: "Mac LCD replay"
-  };
-  $("#chart-rose").innerHTML = groupedBarsSVG(
-    D.roseYoutu.map(x => ({ label: `${x.code} · ${roseShort[x.code]} (${x.n})`, a: x.zero, b: x.sft, la: "Zero-shot", lb: "FaceCoT SFT" })),
-    { w: 520, labelW: 190, colorA: "#b8c2df", colorB: "#00b3a6", legend: ["Zero-shot ACC (%)", "Fine-tuned ACC (%)"] }
-  );
-  $("#chart-lowres").innerHTML = groupedBarsSVG(
-    A.lowRes.map(x => ({ label: x.name, a: x.hter, b: x.auc, la: "HTER", lb: "AUC" })),
-    { w: 520, labelW: 150, colorA: "#f59e0b", colorB: "#3d5afe", legend: ["HTER (%) ↓", "AUC (%) ↑"] }
-  );
-  // Four-domain generalization: zoomed 95-100% axis so sub-point differences stay visible
-  (function zoomDG() {
-    const items = D.dg, W = 520, labelW = 110, rowH = 32, top = 22, plotW = 330;
-    const H = top + items.length * rowH + 20, minV = 95, maxV = 100;
-    const sx = v => labelW + Math.max(0, (v - minV) / (maxV - minV)) * plotW;
-    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Four-domain generalization AUC comparison">`;
-    for (let t = 0; t <= 5; t++) {
-      const x = labelW + plotW * t / 5;
-      s += `<line class="gridline" x1="${x}" y1="${top - 6}" x2="${x}" y2="${H - 18}"/><text class="axis" x="${x}" y="${H - 3}" text-anchor="middle">${(minV + t).toFixed(0)}</text>`;
-    }
-    items.forEach((it, i) => {
-      const y = top + i * rowH;
-      s += `<text x="${labelW - 8}" y="${y + 16}" text-anchor="end" fill="#3c4663" font-size="11" font-weight="700">${esc(it.split)}</text>`;
-      s += `<rect x="${labelW}" y="${y + 2}" width="${Math.max(2, sx(it.ifasA) - labelW)}" height="11" rx="3" fill="#f59e0b"><title>I-FAS AUC ${fmt(it.ifasA)}</title></rect>`;
-      s += `<text class="val-label" x="${sx(it.ifasA) + 5}" y="${y + 11}">${fmt(it.ifasA)}</text>`;
-      s += `<rect x="${labelW}" y="${y + 16}" width="${Math.max(2, sx(it.oursA) - labelW)}" height="11" rx="3" fill="#00b3a6"><title>Ours AUC ${fmt(it.oursA)}</title></rect>`;
-      s += `<text class="val-label" x="${sx(it.oursA) + 5}" y="${y + 25}">${fmt(it.oursA)}</text>`;
-    });
-    s += `</svg><div class="legend"><span><i class="swatch" style="background:#f59e0b"></i> I-FAS AUC (%)</span><span><i class="swatch" style="background:#00b3a6"></i> Ours AUC (%)</span></div><p class="note">Average HTER also improves from 1.33% to 1.06%. Axis zoomed to 95–100% to make sub-point differences visible.</p>`;
-    $("#chart-dg").innerHTML = s;
-  })();
-
-  /* ---------- 7. Logit lab ---------- */
-  function updateLab() {
-    const lno = +$("#lno").value, lyes = +$("#lyes").value, tau = +$("#tau").value;
-    $("#lno-val").textContent = lno.toFixed(1);
-    $("#lyes-val").textContent = lyes.toFixed(1);
-    $("#tau-val").textContent = tau.toFixed(2);
-    // numerically stable softmax over two logits
-    const m = Math.max(lno, lyes);
-    const p = Math.exp(lno - m) / (Math.exp(lno - m) + Math.exp(lyes - m));
-    $("#pval").textContent = (p * 100).toFixed(2) + "%";
-    $("#prob-fill").style.width = (p * 100).toFixed(2) + "%";
-    const v = $("#verdict");
-    v.textContent = p >= tau ? "PREDICTION: REAL" : "PREDICTION: SPOOF";
-    v.classList.toggle("fake", p < tau);
-    $("#margin-note").innerHTML = `Logit margin ℓ<sub>No</sub> − ℓ<sub>Yes</sub> = <b>${(lno - lyes).toFixed(1)}</b>. ${Math.abs(p - tau) < 0.05 ? "Close to the decision boundary — a small logit shift flips the verdict, which is why calibrated continuous scores matter for AUC/HTER." : "Comfortably away from the threshold — deterministic beam = 1 decoding keeps this score reproducible."}`;
-  }
-  ["#lno", "#lyes", "#tau"].forEach(id => $(id).addEventListener("input", updateLab));
-  updateLab();
-
-  /* ---------- 8. Copy BibTeX + reveal ---------- */
-  $("#copy-bib").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText($("#bibtex").textContent.trim()); $("#copy-bib").textContent = "Copied ✓"; }
-    catch { $("#copy-bib").textContent = "Select & copy"; }
-    setTimeout(() => { $("#copy-bib").textContent = "Copy BibTeX"; }, 2000);
+  function drawResults() { resView === "slope" ? drawSlope() : drawHeatmap(); }
+  $("#resView").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    resView = b.dataset.view;
+    $$("#resView button").forEach(x => x.classList.toggle("on", x === b));
+    drawResults();
   });
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .06 });
-  $$(".reveal").forEach(el => io.observe(el));
+  $("#resMetric").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    resMetric = b.dataset.metric;
+    $$("#resMetric button").forEach(x => x.classList.toggle("on", x === b));
+    drawResults();
+  });
+  drawResults();
+
+  $("#resCallouts").innerHTML = `
+    <div class="callout"><div class="n">+14.13</div><h4>Unseen 3D masks gain most</h4><p>HiFiMask AUC 77.17% → 91.30%, HTER 28.23% → 15.93%. Transparent, plaster and resin masks are absent from the training sources.</p></div>
+    <div class="callout"><div class="n">96.37%</div><h4>Not just a data-volume effect</h4><p>Using CelebA-Spoof alone under the same source condition as prior work, Ours-CelebA already beats I-FAS (93.71% AUC / 11.30% HTER).</p></div>
+    <div class="callout"><div class="n">−5.79</div><h4>CoT helps most at 224 px</h4><p>Adding CoT at 224×224 cuts HTER by 5.79 and adds 3.63 AUC, larger than at 448×448 (−1.42 / +1.54).</p></div>`;
+
+  function miniTable(id, head, rows) {
+    $(id).innerHTML = `<thead><tr>${head.map((h, i) => `<th class="${i ? 'num' : ''}">${h}</th>`).join("")}</tr></thead><tbody>` +
+      rows.map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'num' : ''}">${c}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  }
+  miniTable("#backboneTable", ["Backbone", "Mode", "HTER ↓", "AUC ↑"],
+    D.backbones.map(x => [x.name, x.mode, fmt(x.hter), fmt(x.auc)]));
+  miniTable("#roseTable", ["Attack", "Zero-shot", "FaceCoT SFT", "Δ", "n"],
+    D.roseYoutu.map(x => [x.code + " · " + x.desc, fmt(x.zero, 1) + "%", fmt(x.sft, 1) + "%",
+      `<span class="${x.sft >= x.zero ? 'delta-pos' : 'delta-neg'}">${x.sft - x.zero >= 0 ? '+' : ''}${fmt(x.sft - x.zero, 1)}</span>`, x.n]));
+  miniTable("#dgTable", ["Leave-one-out split", "I-FAS AUC", "Ours AUC", "Δ"],
+    D.dg.map(x => [x.split, fmt(x.ifasA), fmt(x.oursA),
+      `<span class="${x.oursA >= x.ifasA ? 'delta-pos' : 'delta-neg'}">${x.oursA - x.ifasA >= 0 ? '+' : ''}${fmt(x.oursA - x.ifasA)}</span>`]));
+  miniTable("#ablTable", ["Ablation setting", "HTER ↓", "AUC ↑"],
+    [...D.ablations.cot448, ...D.ablations.lowRes, ...D.ablations.rlData].map(x => [x.name, fmt(x.hter), fmt(x.auc)]));
+
+  /* ========================================================================
+     07 / FIRST-TOKEN DECISION PLANE
+     ======================================================================== */
+  const decCanvas = $("#decCanvas");
+  const dctx = decCanvas.getContext("2d");
+  let lno = 2.4, lyes = -0.8, thr = 0.5;
+  const sigmoid = x => 1 / (1 + Math.exp(-x)); // p_real = sigmoid(lno - lyes)
+  const pReal = () => sigmoid(lno - lyes);
+
+  function drawDec() {
+    const w = decCanvas.width, h = decCanvas.height;
+    const L = 62, T = 30, R = 30, B = 54;
+    const pw = w - L - R, ph = h - T - B;
+    const lim = 6;
+    const X = v => L + (v + lim) / (2 * lim) * pw;
+    const Y = v => T + (lim - v) / (2 * lim) * ph;
+    dctx.clearRect(0, 0, w, h);
+    dctx.fillStyle = "#0c1019"; dctx.fillRect(0, 0, w, h);
+
+    // decision field
+    const tauLogit = Math.log(thr / (1 - thr));
+    for (let py = T; py < T + ph; py += 4) {
+      for (let px = L; px < L + pw; px += 4) {
+        const a = lim - (py - T) / ph * 2 * lim;
+        const b = (px - L) / pw * 2 * lim - lim;
+        const p = sigmoid(a - b);
+        const real = p >= thr;
+        dctx.fillStyle = real ? `rgba(55,230,188,${(0.06 + Math.abs(p - thr) * .22).toFixed(3)})`
+                              : `rgba(255,95,82,${(0.07 + Math.abs(p - thr) * .24).toFixed(3)})`;
+        dctx.fillRect(px, py, 4, 4);
+      }
+    }
+    // grid + axes
+    dctx.strokeStyle = "rgba(43,57,82,.8)"; dctx.lineWidth = 1;
+    for (let v = -6; v <= 6; v += 2) {
+      dctx.beginPath(); dctx.moveTo(X(v), T); dctx.lineTo(X(v), T + ph); dctx.stroke();
+      dctx.beginPath(); dctx.moveTo(L, Y(v)); dctx.lineTo(L + pw, Y(v)); dctx.stroke();
+    }
+    // iso-contour p_real = thr  =>  lno - lyes = logit(tau)
+    dctx.strokeStyle = "#f5b942"; dctx.lineWidth = 2; dctx.setLineDash([8, 5]);
+    dctx.beginPath(); dctx.moveTo(X(-6), Y(-6 + tauLogit)); dctx.lineTo(X(6), Y(6 + tauLogit)); dctx.stroke();
+    dctx.setLineDash([]);
+    dctx.fillStyle = "#f5b942"; dctx.font = "10px Consolas, monospace";
+    dctx.fillText(`p_real = τ = ${thr.toFixed(2)}`, L + 12, Math.max(T + 16, Y(6 + tauLogit) - 8));
+
+    dctx.fillStyle = "#a9b5ca";
+    dctx.fillText("ℓ_Yes (spoof token) →", L + pw / 2 - 70, h - 16);
+    dctx.save(); dctx.translate(16, T + ph / 2); dctx.rotate(-Math.PI / 2);
+    dctx.fillText("ℓ_No (real token) →", 0, 0); dctx.restore();
+
+    // current point
+    const px = X(lyes), py = Y(lno);
+    const p = pReal(), real = p >= thr;
+    dctx.strokeStyle = real ? "#37e6bc" : "#ff5f52"; dctx.lineWidth = 2;
+    dctx.beginPath(); dctx.arc(px, py, 9, 0, Math.PI * 2); dctx.stroke();
+    dctx.fillStyle = real ? "#37e6bc" : "#ff5f52";
+    dctx.beginPath(); dctx.arc(px, py, 4, 0, Math.PI * 2); dctx.fill();
+    dctx.fillStyle = "#edf1f8";
+    dctx.fillText(`(${fmt(lyes, 1)}, ${fmt(lno, 1)})`, Math.min(px + 14, w - 120), Math.max(py - 12, T + 16));
+
+    // legend
+    dctx.fillStyle = "#37e6bc"; dctx.fillText("REAL REGION", L + 10, T + ph - 12);
+    dctx.fillStyle = "#ff5f52"; dctx.fillText("SPOOF REGION", L + pw - 105, T + ph - 12);
+
+    $("#lnoV").textContent = (lno >= 0 ? "+" : "") + fmt(lno, 1);
+    $("#lyesV").textContent = (lyes >= 0 ? "+" : "") + fmt(lyes, 1);
+    $("#thrV").textContent = fmt(thr, 2);
+    $("#pval").textContent = fmt(p, 4);
+    $("#pBig").textContent = fmt(p, 4);
+    $("#pBig").style.color = real ? "#37e6bc" : "#ff5f52";
+    $("#verdict").textContent = real ? "PREDICTION: REAL" : "PREDICTION: SPOOF";
+    $("#verdict").style.color = real ? "#37e6bc" : "#ff5f52";
+  }
+  function syncDec() {
+    lno = +$("#lno").value; lyes = +$("#lyes").value; thr = +$("#thr").value;
+    drawDec();
+  }
+  ["#lno", "#lyes", "#thr"].forEach(id => $(id).addEventListener("input", syncDec));
+  decCanvas.addEventListener("click", e => {
+    const r = decCanvas.getBoundingClientRect();
+    const sx = decCanvas.width / r.width, sy = decCanvas.height / r.height;
+    const x = (e.clientX - r.left) * sx, y = (e.clientY - r.top) * sy;
+    const L = 62, T = 30, R = 30, B = 54, pw = decCanvas.width - L - R, ph = decCanvas.height - T - B;
+    if (x < L || x > L + pw || y < T || y > T + ph) return;
+    lyes = Math.round(((x - L) / pw * 12 - 6) * 10) / 10;
+    lno = Math.round((6 - (y - T) / ph * 12) * 10) / 10;
+    $("#lno").value = lno; $("#lyes").value = lyes;
+    drawDec();
+  });
+  drawDec();
+
+  window.__facecotReady = true;
 })();
