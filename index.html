@@ -35,8 +35,8 @@
       <div class="hero-copy reveal in">
         <div class="hero-badge"><span class="pulse"></span> CVPR 2026 &nbsp;·&nbsp; ARXIV:2506.01783 &nbsp;·&nbsp; FORENSIC DOSSIER</div>
         <h1>Harnessing <em>Chain-of-Thought</em> Reasoning in Multimodal Large Language Models for Face Anti-Spoofing</h1>
-        <p class="hero-authors">Honglu Zhang · Zhiqin Fang · Ningning Zhao · Saihui Hou · Long Ma · Renwang Pei · Zhaofeng He</p>
-        <p class="hero-affil">DIDI CHUXING &nbsp;/&nbsp; BEIJING UNIVERSITY OF POSTS AND TELECOMMUNICATIONS &nbsp;/&nbsp; BEIJING NORMAL UNIVERSITY</p>
+        <p class="hero-authors">Honglu Zhang<sup>1,*</sup> &nbsp; Zhiqin Fang<sup>2,*</sup> &nbsp; Ningning Zhao<sup>1</sup> &nbsp; Saihui Hou<sup>3,†</sup> &nbsp; Long Ma<sup>1</sup> &nbsp; Renwang Pei<sup>1</sup> &nbsp; Zhaofeng He<sup>2,†</sup></p>
+        <p class="hero-affil"><sup>1</sup> Didi Chuxing &nbsp; <sup>2</sup> Beijing University of Posts and Telecommunications &nbsp; <sup>3</sup> Beijing Normal University<br>* Equal contribution &nbsp;·&nbsp; † Corresponding author &nbsp;·&nbsp; CVPR 2026 (Open Access)</p>
         <div class="hero-actions">
           <a class="btn primary" href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">Original Paper (arXiv) ↗</a>
           <a class="btn" href="https://github.com/zhanghl0/FaceCoT" target="_blank" rel="noopener">Official Dataset ↗</a>
@@ -61,7 +61,7 @@
           </div>
         </div>
         <div class="dossier-foot">
-          <span>11 CROSS-DOMAIN BENCHMARKS</span>
+          <span>11 CROSS-DOMAIN BENCHMARKS · TABLE 1</span>
           <span>AVG. AUC <b>97.77%</b> &nbsp;·&nbsp; AVG. HTER <b>6.30%</b></span>
         </div>
       </div>
@@ -72,8 +72,8 @@
     <div class="hero-stats reveal in">
       <div class="stat"><div class="stat-v mint">1.08<small>M</small></div><div class="stat-k">Structured CoT VQA samples</div></div>
       <div class="stat"><div class="stat-v">14</div><div class="stat-k">Spoofing attack subtypes</div></div>
-      <div class="stat"><div class="stat-v">+4.06<small>%</small></div><div class="stat-k">Avg. AUC vs. prior SOTA</div></div>
-      <div class="stat"><div class="stat-v">−5.00<small>%</small></div><div class="stat-k">Avg. HTER vs. prior SOTA</div></div>
+      <div class="stat"><div class="stat-v">+4.06<small>%</small></div><div class="stat-k">Avg. AUC vs. I-FAS baseline</div></div>
+      <div class="stat"><div class="stat-v">−5.00<small>%</small></div><div class="stat-k">Avg. HTER vs. I-FAS baseline</div></div>
     </div>
   </div>
 </section>
@@ -100,7 +100,7 @@
         <div class="mot-idx">B / ZERO-SHOT MLLM</div>
         <h3>Fluent words, weak decisions</h3>
         <p>Asking an off-the-shelf VLM "is this face real?" does not transfer to FAS. Language ability alone is not anti-spoofing ability.</p>
-        <div class="mot-num alert">17.91–19.60%<small>AVG. HTER, WORSE THAN I-FAS 11.30%</small></div>
+        <div class="mot-num alert">17.91 / 19.60%<small>AVG. HTER · ZERO-SHOT MINICPMV / QWEN2.5-VL · I-FAS: 11.30%</small></div>
       </div>
       <div class="mot-col hi">
         <div class="mot-idx">C / FACECOT + CEPL</div>
@@ -109,6 +109,12 @@
         <div class="mot-num mint">6.30%<small>AVG. HTER · 97.77% AUC OVER 11 SETS</small></div>
       </div>
     </div>
+
+    <figure class="pipeline reveal">
+      <div class="pipeline-head"><span>FIG. 1 · ORIGINAL SCHEMATIC</span><span>THE WHOLE PIPELINE IN ONE VIEW — CLICK ANY BLOCK TO JUMP</span></div>
+      <svg id="pipelineSvg" viewBox="0 0 1200 268" role="img" aria-label="FaceCoT data and training pipeline overview"></svg>
+      <figcaption>Reconstructed from Sections 3–5 of the paper. Blue = image sources, mint = annotated CoT supervision, amber = reinforcement-learning quality gate. All numbers are published values; the schematic itself is drawn for this project page.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -189,27 +195,28 @@
       <div>
         <div class="overline">Rule-verifiable rewards, no neural judge</div>
         <h2 class="sec-title">How 88% became <em>99.6%</em> annotation accuracy</h2>
-        <p class="sec-kicker">Gold100K trains a caption model; two checkable rewards then steer RL over unlabeled target-corpus images. Inspect a candidate output, predict whether it passes, then apply the two rules and see the effect on a 2,000-sample audit set.</p>
+        <p class="sec-kicker">Gold100K trains a caption model; two checkable rewards then steer RL over unlabeled target-corpus images. Inspect four representative candidate outputs, check the two reward rules, and see how the published audit accuracy moves from 88% to 99.6% (Section 3.3 / Appendix 2.1).</p>
       </div>
     </div>
     <div class="rl-layout reveal">
       <div>
-        <div class="panel-head" style="border:1px solid var(--line);border-bottom:0"><span>CANDIDATE CAPTION OUTPUTS / CLICK TO INSPECT</span><span>4 CASES</span></div>
+        <div class="panel-head" style="border:1px solid var(--line);border-bottom:0"><span>ILLUSTRATIVE CAPTION OUTPUTS / CLICK TO INSPECT</span><span>4 CASES</span></div>
         <div class="sample-list" id="rlSamples"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><span>AUDIT SET · 2,000 SAMPLES (200 SHOWN)</span><span id="auditStatus">SFT ONLY</span></div>
+        <div class="panel-head"><span>SCHEMATIC AUDIT · 200 CELLS</span><span id="auditStatus">SFT ONLY</span></div>
         <div class="panel-body">
           <div class="audit-grid" id="auditGrid"></div>
           <div class="audit-metrics">
-            <div class="audit-metric"><div class="v" id="auditAcc">88.0%</div><div class="k">LABEL AGREEMENT</div></div>
-            <div class="audit-metric"><div class="v mint" id="auditFmt">100.0%</div><div class="k">TEMPLATE COMPLIANCE</div></div>
+            <div class="audit-metric"><div class="v" id="auditAcc">88.0%</div><div class="k">LABEL AGREEMENT (PAPER · 2,000 ITEMS)</div></div>
+            <div class="audit-metric"><div class="v mint" style="font-size:19px;padding-top:6px">r_acc + r_fmt</div><div class="k">TWO VERIFIABLE REWARDS</div></div>
           </div>
           <div class="formula" id="rlFormula"></div>
           <div class="lab-nav" style="margin-top:18px">
             <button class="btn primary" id="rlApply">Apply RL rewards →</button>
             <button class="btn" id="rlReset">Reset audit</button>
           </div>
+          <p class="lab-note">The grid is a rule demonstration, not a model run: the printed percentages are the paper's 2,000-sample audit results (88% → 99.6%), while the 200 cells only illustrate how the two rewards remove format and label failures.</p>
         </div>
       </div>
     </div>
@@ -236,6 +243,42 @@
       <svg id="ceplFlow" class="flow-svg" viewBox="0 0 1200 390" role="img" aria-label="CEPL two-stage weight flow"></svg>
       <div class="cepl-notes" id="ceplNotes"></div>
       <div class="cepl-ablation" id="ceplAblation"></div>
+
+      <div class="spec-sheet">
+        <div class="panel-head"><span>METHOD SPECIFICATION · WHERE EACH PIECE COMES FROM</span><span>SECTIONS 3.2 / 4.1–4.2 / APPENDIX 2.1</span></div>
+        <div class="spec-grid">
+          <div class="spec-col">
+            <div class="spec-tag">§3.2 · SUPERVISION FORMAT</div>
+            <h4>Six-tag CoT template</h4>
+            <pre class="xml-tpl">&lt;Caption&gt;...&lt;/Caption&gt;
+&lt;Facial Description&gt;...&lt;/Facial Description&gt;
+&lt;Facial Attributes&gt;...&lt;/Facial Attributes&gt;
+&lt;Reasoning&gt;...&lt;/Reasoning&gt;
+&lt;Spoofing Description&gt;...&lt;/Spoofing Description&gt;
+&lt;Conclusion&gt;Yes|No&lt;/Conclusion&gt;</pre>
+            <p>Global scene → face region → fine-grained attributes → fused reasoning → attack mechanism → verdict.</p>
+          </div>
+          <div class="spec-col">
+            <div class="spec-tag">§4.1–4.2 · CEPL</div>
+            <h4>What is frozen, what is reset</h4>
+            <ul class="spec-list">
+              <li><b>Stage 1 (VEP)</b> full-parameter SFT on CoT text only; sharpens the vision encoder on spoofing artifacts.</li>
+              <li><b>Stage 2 (MJT)</b> keep the Stage-1 encoder; restore connector and LLM to original pretrained weights; attach LoRA to the LLM and train CoT + binary labels jointly.</li>
+              <li><b>Optional Stage 3 (RL)</b> tested in Table 2: AUC rises slightly (96.59 → 96.82) while HTER is 7.80 vs. 7.65.</li>
+            </ul>
+          </div>
+          <div class="spec-col">
+            <div class="spec-tag">APPENDIX 2.1 · RL DATA FACTORY</div>
+            <h4>Two verifiable rewards + KL anchor</h4>
+            <div class="formula" style="margin-top:0">
+              <b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]<br>
+              <b>r_fmt</b> = 1[output matches all six XML tags]<br>
+              <b>policy</b> = SFT caption model + RL on <i>unlabeled</i> target-corpus images, with KL penalty to the frozen SFT reference
+            </div>
+            <p>A 2,000-sample held-out audit gives 88% → 99.6% label agreement, which makes the 982K Silver set usable.</p>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -248,7 +291,7 @@
       <div>
         <div class="overline">Eleven cross-domain benchmarks · all values transcribed from the paper</div>
         <h2 class="sec-title">Where the <em>+4.06 AUC</em> actually comes from</h2>
-        <p class="sec-kicker">Switch between a paired slope view (I-FAS → Ours-All) and a full method × dataset heatmap. Every cell is clickable and every delta is computed live from the published tables.</p>
+        <p class="sec-kicker">Switch between a paired slope view (I-FAS → Ours-All) and a full method × dataset heatmap. Every cell is clickable; Δ values are computed live against I-FAS, the strongest baseline reported in Table 1.</p>
       </div>
     </div>
     <div class="reveal">
@@ -267,6 +310,11 @@
         <div class="legend" id="resLegend"></div>
       </div>
       <div class="callouts" id="resCallouts"></div>
+
+      <div class="panel main-table-panel">
+        <div class="panel-head"><span>TABLE 1 · PUBLISHED VALUES (SYNCS WITH AUC / HTER ABOVE)</span><span>8 METHODS × 11 BENCHMARKS</span></div>
+        <div class="panel-body table-scroll"><table class="paper-table" id="mainResultTable"></table></div>
+      </div>
 
       <div class="subgrid">
         <div class="panel">

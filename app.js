@@ -1,6 +1,17 @@
 /* ==========================================================================
    FaceCoT / Forensic Dossier — all interactions & procedural graphics
    No external dependencies. All quantitative data in data.js.
+
+   Module index
+     00  shared helpers, reveal-on-scroll, active-nav observer
+     00b FIG.1 pipeline overview (procedural SVG, clickable)
+     01  hero procedural canvas + six-stage log animation
+     02  attack taxonomy tree + subtype dossier
+     03  six-stage evidence lab (procedural canvas)
+     04  dual-reward RL rule demonstration + schematic audit grid
+     05  CEPL weight-flow diagram + ablation + method specification
+     06  results: paired slope / heatmap + published Table 1 + appendix tables
+     07  first-token decision plane (Eq. 2)
    ========================================================================== */
 (function () {
   "use strict";
@@ -37,6 +48,43 @@
     });
   }, { rootMargin: "-30% 0px -60% 0px" });
   $$("main section[id]").forEach(s => secIO.observe(s));
+
+  /* ---------- FIG. 1 / whole-pipeline overview ---------- */
+  function drawPipeline() {
+    const s = $("#pipelineSvg");
+    if (!s) return;
+    s.innerHTML = "";
+    const blocks = [
+      { n: "01 / SOURCES", title: "CelebA-Spoof + WFAS", l1: "14 attack subtypes", l2: "in-the-lab & in-the-wild", color: "#6f8bff", href: "#taxonomy" },
+      { n: "02 / GOLD 100K", title: "GPT-4o + expert", l1: "98,976 first-pass matches", l2: "581 hard cases by hand", color: "#37e6bc", href: "#evidence" },
+      { n: "03 / SILVER 982K", title: "SFT caption + RL", l1: "88% → 99.6% audit", l2: "r_acc + r_fmt, no judge", color: "#f5b942", href: "#rl" },
+      { n: "04 / CEPL", title: "VEP → MJT + LoRA", l1: "encoder carried over", l2: "connector + LLM reset", color: "#37e6bc", href: "#cepl" },
+      { n: "05 / EVALUATION", title: "11 cross-domain sets", l1: "97.77% avg. AUC", l2: "6.30% avg. HTER", color: "#6f8bff", href: "#results" }
+    ];
+    const W = 208, gap = 28, y = 34, H = 168;
+    blocks.forEach((b, i) => {
+      const x = 24 + i * (W + gap);
+      const g = svg("g", { class: "pipe-block" });
+      g.appendChild(svg("rect", { class: "pipe-card", x, y, width: W, height: H, fill: "#0c1019", stroke: b.color, "stroke-width": 1 }));
+      g.appendChild(svg("rect", { x, y, width: W, height: 3, fill: b.color }));
+      g.appendChild(svg("text", { x: x + 14, y: y + 26, fill: b.color, "font-size": 10, "font-weight": 700, "letter-spacing": "0.1em" }, b.n));
+      g.appendChild(svg("text", { x: x + 14, y: y + 60, fill: "#edf1f8", "font-size": 15, "font-weight": 700 }, b.title));
+      g.appendChild(svg("line", { x1: x + 14, y1: y + 76, x2: x + W - 14, y2: y + 76, stroke: "#1d2738" }));
+      g.appendChild(svg("text", { x: x + 14, y: y + 101, fill: "#a9b5ca", "font-size": 10.5 }, b.l1));
+      g.appendChild(svg("text", { x: x + 14, y: y + 122, fill: "#a9b5ca", "font-size": 10.5 }, b.l2));
+      g.appendChild(svg("text", { x: x + 14, y: y + 150, fill: "#6b7891", "font-size": 9.5, "letter-spacing": "0.09em" }, "INSPECT SECTION →"));
+      g.addEventListener("click", () => { const t = $(b.href); if (t) t.scrollIntoView({ behavior: "smooth" }); });
+      s.appendChild(g);
+      if (i < blocks.length - 1) {
+        const ax = x + W + 4;
+        s.appendChild(svg("line", { x1: ax, y1: y + H / 2, x2: ax + gap - 8, y2: y + H / 2, stroke: "#6b7891", "stroke-width": 1.4 }));
+        s.appendChild(svg("path", { d: `M${ax + gap - 12} ${y + H / 2 - 4} L${ax + gap - 6} ${y + H / 2} L${ax + gap - 12} ${y + H / 2 + 4}`, fill: "none", stroke: "#6b7891", "stroke-width": 1.4 }));
+      }
+    });
+    s.appendChild(svg("text", { x: 24, y: 238, fill: "#6b7891", "font-size": 10, "letter-spacing": "0.06em" },
+      "1.08M SAMPLES TOTAL (GOLD 100K + SILVER 982K) · MINICPMV-2.6-8B BACKBONE · 448 × 448 RGB · ALL FIGURES CREDITED TO ARXIV:2506.01783V3"));
+  }
+  drawPipeline();
 
   /* ========================================================================
      01 / HERO — procedural forensic scan + staged log
@@ -442,9 +490,10 @@
   function drawAudit() {
     const grid = $("#auditGrid");
     grid.innerHTML = "";
+    const residualBad = auditFlags.indexOf(true); // ~0.4% residual errors at 2,000-item scale
     auditFlags.forEach((bad, i) => {
       const cell = document.createElement("div");
-      const effectiveBad = rlApplied ? (bad && (i % 9 !== 0)) : bad;
+      const effectiveBad = rlApplied ? (i === residualBad) : bad;
       cell.className = "audit-cell " + (effectiveBad ? "bad" : "good");
       cell.style.transitionDelay = (i * 1.1) + "ms";
       grid.appendChild(cell);
@@ -647,7 +696,28 @@
     $("#resLegend").innerHTML = `<span>Cell = published value · tooltip = Δ vs. I-FAS</span><span>Brighter = ${resMetric === "auc" ? "higher AUC" : "lower HTER"}</span>`;
   }
 
-  function drawResults() { resView === "slope" ? drawSlope() : drawHeatmap(); }
+  /* Published Table 1 in paper-readable form; synced with the AUC / HTER toggle. */
+  function drawMainTable() {
+    const mi = resMetric === "auc" ? 1 : 0;
+    const best = B.map((_, j) => resMetric === "auc"
+      ? Math.max(...METHODS.map(m => D.methods[m][j][mi]))
+      : Math.min(...METHODS.map(m => D.methods[m][j][mi])));
+    const head = `<thead><tr><th>Method</th>${B.map(b => `<th>${b}</th>`).join("")}<th class="avg-col">Pub. Avg.</th></tr></thead>`;
+    const rows = METHODS.map(m => {
+      const cls = m === "I-FAS" ? "ref-row" : m === "Ours-All" ? "ours-row" : "";
+      const cells = B.map((_, j) => {
+        const v = D.methods[m][j][mi];
+        return `<td${v === best[j] ? " class=\"best-cell\"" : ""}>${fmt(v)}</td>`;
+      }).join("");
+      return `<tr class="${cls}"><td>${m}</td>${cells}<td class="avg-col">${fmt(D.methods[m][11][mi])}</td></tr>`;
+    }).join("");
+    $("#mainResultTable").innerHTML = head + "<tbody>" + rows + "</tbody>";
+  }
+
+  function drawResults() {
+    resView === "slope" ? drawSlope() : drawHeatmap();
+    drawMainTable();
+  }
   $("#resView").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     resView = b.dataset.view;

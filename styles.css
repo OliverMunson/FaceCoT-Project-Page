@@ -83,10 +83,10 @@ button { font-family: inherit; }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 clamp(18px, 4vw, 56px); }
 section { position: relative; border-top: 1px solid var(--line); }
 .sec { padding: clamp(68px, 9vw, 128px) 0 clamp(64px, 8vw, 112px); }
-.sec-head { display: grid; grid-template-columns: 136px 1fr; gap: 24px; align-items: start; margin-bottom: 48px; }
+.sec-head { display: grid; grid-template-columns: 190px 1fr; gap: 24px; align-items: start; margin-bottom: 48px; }
 .sec-num {
   font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--mint);
-  padding-top: 10px; border-top: 1px solid var(--mint); white-space: nowrap;
+  padding-top: 10px; border-top: 1px solid var(--mint); white-space: nowrap; min-width: 0;
 }
 .sec-title {
   margin: 0; font-size: clamp(30px, 4.4vw, 58px); line-height: 1.06;
@@ -131,8 +131,12 @@ section { position: relative; border-top: 1px solid var(--line); }
   font-weight: 800; letter-spacing: -.045em;
 }
 .hero h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--mint); letter-spacing: -.02em; }
-.hero-authors { font-size: 14px; color: var(--ink); margin: 0 0 4px; font-weight: 600; }
-.hero-affil { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: .03em; margin: 0 0 28px; }
+.hero-authors { font-size: 13.5px; color: var(--ink); margin: 0 0 6px; font-weight: 600; line-height: 1.75; }
+.hero-authors sup, .hero-affil sup {
+  font-family: var(--mono); font-size: .68em; color: var(--mint);
+  vertical-align: super; letter-spacing: 0; font-weight: 500; margin-left: 1px;
+}
+.hero-affil { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); letter-spacing: .02em; margin: 0 0 28px; line-height: 1.75; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 44px; }
 .btn {
   display: inline-flex; align-items: center; gap: 9px; padding: 11px 18px;
@@ -404,12 +408,68 @@ footer { border-top: 1px solid var(--line); padding: 26px 0 40px; font-family: v
 .footer-links { display: flex; gap: 18px; }
 .footer-links a:hover { color: var(--mint); }
 
+/* ---------- 01b PIPELINE OVERVIEW ---------- */
+.pipeline { margin: 26px 0 0; border: 1px solid var(--line); background: var(--bg-2); }
+.pipeline-head {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 11px 18px; border-bottom: 1px solid var(--line);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .11em; color: var(--ink-3);
+}
+.pipeline-head span:first-child { color: var(--mint); }
+.pipeline svg { width: 100%; display: block; }
+.pipeline svg text { font-family: var(--mono); }
+.pipeline .pipe-block { cursor: pointer; }
+.pipeline .pipe-block:hover rect.pipe-card { stroke-width: 2; }
+.pipeline figcaption {
+  padding: 11px 18px; border-top: 1px solid var(--line);
+  font-size: 11.5px; color: var(--ink-3); line-height: 1.6;
+}
+
+/* ---------- 05b METHOD SPECIFICATION SHEET ---------- */
+.spec-sheet { margin-top: 26px; border: 1px solid var(--line); background: var(--bg-2); }
+.spec-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
+.spec-col { padding: 22px 24px 26px; border-right: 1px solid var(--line); }
+.spec-col:last-child { border-right: 0; }
+.spec-tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--mint); }
+.spec-col h4 { margin: 10px 0 12px; font-size: 16px; letter-spacing: -.01em; }
+.spec-col p { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.xml-tpl {
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.7;
+  background: var(--bg-3); border: 1px solid var(--line); padding: 12px 14px;
+  color: var(--ink); overflow-x: auto; margin: 0;
+}
+.spec-list { list-style: none; padding: 0; margin: 0; }
+.spec-list li {
+  font-size: 12.5px; color: var(--ink-2); padding: 8px 0;
+  border-bottom: 1px dashed var(--line-2); line-height: 1.55;
+}
+.spec-list li:last-child { border-bottom: 0; }
+.spec-list b { color: var(--ink); font-family: var(--mono); font-size: 11px; }
+
+/* ---------- 06b PUBLISHED MAIN TABLE ---------- */
+.main-table-panel { margin-top: 26px; }
+.table-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 0; }
+.panel, .chart-frame, .cite-layout > *, .subgrid > * { min-width: 0; }
+.paper-table { width: 100%; min-width: 980px; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+.paper-table th, .paper-table td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.paper-table th:first-child, .paper-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg-2); z-index: 2; }
+.paper-table thead th { color: var(--ink-3); font-weight: 400; font-size: 10px; letter-spacing: .04em; border-bottom: 1px solid var(--line-2); background: var(--bg-2); }
+.paper-table thead th:first-child { z-index: 3; }
+.paper-table tbody tr:hover td { background: rgba(55,230,188,.05); }
+.paper-table tr.ref-row td { color: var(--ink); background: rgba(111,139,255,.06); }
+.paper-table tr.ours-row td { color: var(--mint); background: rgba(55,230,188,.07); font-weight: 600; }
+.paper-table tr.ours-row td:first-child { background: rgba(55,230,188,.12); }
+.paper-table td.best-cell { color: var(--mint); font-weight: 700; }
+.paper-table .avg-col { border-left: 1px solid var(--line-2); color: var(--ink); }
+.paper-table tr.ours-row .avg-col { color: var(--mint); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
-  .hero-inner, .tax-layout, .lab-layout, .rl-layout, .dec-layout, .cite-layout { grid-template-columns: 1fr; }
+  .hero-inner, .tax-layout, .lab-layout, .rl-layout, .dec-layout, .cite-layout { grid-template-columns: minmax(0, 1fr); }
   .lab-view { border-right: 0; border-bottom: 1px solid var(--line-2); min-height: 360px; }
-  .mot-grid, .callouts, .cepl-notes, .cepl-ablation { grid-template-columns: 1fr; }
+  .mot-grid, .callouts, .cepl-notes, .cepl-ablation, .spec-grid { grid-template-columns: 1fr; }
   .mot-col { border-right: 0; border-bottom: 1px solid var(--line); }
+  .spec-col { border-right: 0; border-bottom: 1px solid var(--line); }
   .nav a:not(.paper-btn) { display: none; }
 }
 @media (max-width: 720px) {

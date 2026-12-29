@@ -1,5 +1,24 @@
-/* All quantitative values are transcribed from arXiv:2506.01783v3 (CVPR 2026).
-   Derived deltas and averages are computed on the client from these source values. */
+/* ==========================================================================
+   FaceCoT / Project Page — single source of quantitative truth
+   Paper: "Harnessing Chain-of-Thought Reasoning in Multimodal Large Language
+   Models for Face Anti-Spoofing", Zhang et al., CVPR 2026,
+   arXiv:2506.01783v3 (01 Mar 2026). https://arxiv.org/abs/2506.01783
+
+   Every value below is transcribed from the published tables. Nothing here is
+   a model reproduction: the authors have not released weights or training
+   code. Derived deltas, means and chart geometry are computed in app.js.
+
+   Source map
+     benchmarks / methods .................. Table 1 (11 cross-domain sets)
+     taxonomy ............................. Appendix Table 7 (exact counts)
+     cepl ................................. Table 2 (CEPL ablations)
+     dg ................................... Appendix Table 10 (4-domain LOO)
+     roseYoutu ............................ Appendix Table 8 (per-attack acc)
+     backbones ............................ Appendix Table 9 (backbone )
+     ablations ............................ Tables 2 / 6 and Appendix 3.5
+   Array convention for methods: 11 entries of [HTER %, AUC %], then the
+   published "Avg." entry [avg HTER %, avg AUC %].
+   ========================================================================== */
 window.FACECOT_DATA = {
   benchmarks: [
     "CASIA-MFSD", "CASIA-SURF-3DMask", "HKBU-MARs-V1+", "HiFiMask",

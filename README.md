@@ -1,42 +1,89 @@
 # FaceCoT Project Page — Forensic Dossier
 
-An English, self-contained academic project page for the CVPR 2026 paper:
+An English, self-contained supplementary project page for the CVPR 2026 paper:
 
 **Harnessing Chain-of-Thought Reasoning in Multimodal Large Language Models for Face Anti-Spoofing**  
-Honglu Zhang, Zhiqin Fang, Ningning Zhao, Saihui Hou, Long Ma, Renwang Pei, Zhaofeng He  
-[arXiv:2506.01783](https://arxiv.org/abs/2506.01783) · [Official FaceCoT dataset](https://github.com/zhanghl0/FaceCoT)
+Honglu Zhang<sup>1,\*</sup> · Zhiqin Fang<sup>2,\*</sup> · Ningning Zhao<sup>1</sup> · Saihui Hou<sup>3,†</sup> · Long Ma<sup>1</sup> · Renwang Pei<sup>1</sup> · Zhaofeng He<sup>2,†</sup>  
+<sup>1</sup> Didi Chuxing · <sup>2</sup> Beijing University of Posts and Telecommunications · <sup>3</sup> Beijing Normal University  
+\* Equal contribution · † Corresponding author
 
-## Live site
+[arXiv:2506.01783](https://arxiv.org/abs/2506.01783) · [Official FaceCoT repository](https://github.com/zhanghl0/FaceCoT)
 
-https://olivermunson.github.io/FaceCoT-Project-Page/
+**Live page:** https://olivermunson.github.io/FaceCoT-Project-Page/
 
-## What is in this repository
+## Repository layout
 
-- `index.html` — English project page with a dark forensic-dossier design system
-- `styles.css` — responsive editorial layout, custom typography and motion (no external CSS/JS/CDN)
-- `data.js` — exact quantitative values transcribed from arXiv:2506.01783v3
-- `app.js` — procedural canvas graphics and all interactive modules
-- `assets/facecot_walkthrough.mp4` — original 12 s 1280×720 explanatory animation
-- `assets/demo_poster.png` — poster frame
+```
+.
+├── index.html                      # semantic page structure (English only)
+├── styles.css                      # design system + responsive layout
+├── data.js                         # single source of quantitative truth, with source map
+├── app.js                          # procedural SVG/Canvas graphics + interactive modules
+├── assets/
+│   ├── facecot_walkthrough.mp4     # original 12 s, 1280 x 720 explanatory animation
+│   └── demo_poster.png             # poster frame for the video
+└── README.md
+```
 
-## Interactive modules
+No build step, package manager, external font, CDN, or analytics script is used. Opening `index.html` directly or serving the folder statically produces the same result.
 
-1. **Hero live trace** — procedural forensic scan canvas with staged six-tag XML reasoning log.
-2. **Attack atlas** — lineage tree of 14 attack subtypes + Living with exact Gold/Silver counts and verbatim GPT-4o hints (Appendix Table 7).
-3. **Six-stage Evidence Lab** — procedural halftone/screen artifact field, zoomable ROI brackets, per-stage role, illustrative CoT text and ruled-in/ruled-out cues.
-4. **RL dual-reward audit** — inspect candidate caption outputs against `r_acc` and `r_fmt`, then watch a 200-cell audit grid transition from 88.0% to 99.6%.
-5. **CEPL weight-flow diagram** — stage switch showing full SFT, encoder inheritance, connector/LLM reset and LoRA bypass, plus Gold100K ablations.
-6. **Eleven-benchmark explorer** — paired slope view (I-FAS → Ours-All) and full 8 × 11 heatmap, AUC/HTER toggle, live per-benchmark Δ.
-7. **First-token decision plane** — 2D ℓ_No / ℓ_Yes field with threshold contour reproducing Eq. (2).
-8. **Supplementary walkthrough video** — dark forensic style animation aligned with the page.
+## Interactive / visual modules
+
+| # | Module | What it adds beyond the paper |
+|---|---|---|
+| 00 | **FIG. 1 pipeline overview** | Original clickable five-stage schematic: sources → Gold100K → Silver982K → CEPL → 11 benchmarks |
+| 01 | **Hero live trace** | Procedural forensic scan canvas + staged six-tag XML log |
+| 02 | **Attack atlas** | Lineage tree of 14 attack subtypes + Living with exact Gold/Silver counts and the annotation hints (Appendix Table 7) |
+| 03 | **Six-stage Evidence Lab** | Procedural artifact textures, zoom brackets, stage roles, original illustrative CoT text and ruled-in / ruled-out cues |
+| 04 | **RL dual-reward demonstration** | Four illustrative caption outputs checked against `r_acc` and `r_fmt`; a 200-cell schematic grid illustrates the 88% → 99.6% published audit result (clearly labelled as a rule demonstration, not a model run) |
+| 05 | **CEPL weight-flow + method specification** | Stage 1 / Stage 2 / ablation switch; one-page specification of the six-tag template, what is frozen vs. reset, and the KL-anchored dual reward |
+| 06 | **Eleven-benchmark explorer** | Paired slope view (I-FAS → Ours-All), full 8 × 11 heatmap, published Table 1 replica, plus four appendix tables; AUC/HTER toggle with live Δ |
+| 07 | **First-token decision plane** | 2D ℓ_No / ℓ_Yes field with the `p_real = τ` contour reproducing Eq. (2) |
+| 08 | **Walkthrough video** | Original animation in the same visual identity; no paper figure, no real face photograph, no model-inference capture |
+
+## Data provenance
+
+Every quantitative value in `data.js` is transcribed from **arXiv:2506.01783v3 (01 Mar 2026)**:
+
+| Data block | Source |
+|---|---|
+| 8 methods × 11 benchmarks + published Avg. | Table 1 |
+| CEPL stage / single-stage / Stage-3 RL ablations | Table 2 |
+| 15-category exact Gold / Silver counts and hints | Appendix Table 7 |
+| Rose-Youtu per-attack zero-shot vs. fine-tuned accuracy | Appendix Table 8 |
+| Alternative-backbone generality | Appendix Table 9 |
+| Four-domain leave-one-out generalization | Appendix Table 10 |
+| Resolution, data-scale and RL-annotation ablations | Tables 2, 6 and Appendix 3.5 |
+| `p_real` first-token probability | Eq. (2) |
+| 88% → 99.6% annotation audit, 2,000 held-out items | §3.3 and Appendix 2.1 |
+
+Derived deltas, probabilities and chart geometry are computed on the client. Where the published "Avg." column of a baseline differs from the arithmetic mean of its 11 per-dataset entries, the published value is preserved and an on-page audit note explains the discrepancy.
+
+## Scope and honesty note
+
+The official repository has not released model weights or training code at the time of writing, so this page does **not** claim any model reproduction. It follows the "difficult-to-reproduce" route in the assignment: method decomposition, equation-level specification, original diagrams, interactive analysis of published tables, and an original explanatory animation. CoT excerpts, illustrative caption cases, textures and schematic grids were created for this page and are explicitly labelled as illustrative.
 
 ## Local preview
 
 ```bash
 python -m http.server 8000
-# open http://localhost:8000
+# http://localhost:8000
 ```
 
-## Data provenance
+## Citation
 
-All metrics and counts come from `arXiv:2506.01783v3`. Derived deltas and probabilities are computed client-side. All schematic textures, CoT excerpts and diagrams are original explanatory content — not paper figures, dataset samples or real face photographs. Published baseline "Avg." columns that differ from the arithmetic mean of their 11 entries are preserved unchanged with an on-page note.
+```bibtex
+@inproceedings{zhang2026facecot,
+  title     = {Harnessing Chain-of-Thought Reasoning in Multimodal
+               Large Language Models for Face Anti-Spoofing},
+  author    = {Zhang, Honglu and Fang, Zhiqin and Zhao, Ningning and
+               Hou, Saihui and Ma, Long and Pei, Renwang and He, Zhaofeng},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision
+               and Pattern Recognition (CVPR)},
+  year      = {2026},
+  eprint    = {2506.01783},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/2506.01783}
+}
+```
