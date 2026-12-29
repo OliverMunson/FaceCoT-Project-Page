@@ -25,14 +25,15 @@ Honglu Zhang<sup>1,\*</sup> · Zhiqin Fang<sup>2,\*</sup> · Ningning Zhao<sup>1
 └── README.md
 ```
 
-No build step, package manager, external font, CDN, or analytics script is used. Opening `index.html` directly or serving the folder statically produces the same result.
+No build step, package manager, external font, CDN, or analytics script is used. Typography is set in Georgia (serif display) with system monospace annotations; opening `index.html` directly or serving the folder statically produces the same result.
 
 ## Interactive / visual modules
 
 | # | Module | What it adds beyond the paper |
 |---|---|---|
 | 00 | **FIG. 1 pipeline overview** | Original clickable five-stage schematic: sources → Gold100K → Silver982K → CEPL → 11 benchmarks |
-| 01 | **Hero live trace** | Procedural forensic scan canvas + staged six-tag XML log |
+| 01 | **Hero live trace** | Procedural forensic scan canvas + clickable six-tag XML log (auto / manual inspection) |
+| 01b | **Presentation Mode** | Ten-slide lecture deck (`Present ▸` button or `P` key); ← / → / Space to navigate, `F` for fullscreen, `Esc` to exit |
 | 02 | **Attack atlas** | Lineage tree of 14 attack subtypes + Living with exact Gold/Silver counts and the annotation hints (Appendix Table 7) |
 | 03 | **Six-stage Evidence Lab** | Procedural artifact textures, zoom brackets, stage roles, original illustrative CoT text and ruled-in / ruled-out cues |
 | 04 | **RL dual-reward demonstration** | Four illustrative caption outputs checked against `r_acc` and `r_fmt`; a 200-cell schematic grid illustrates the 88% → 99.6% published audit result (clearly labelled as a rule demonstration, not a model run) |

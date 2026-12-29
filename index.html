@@ -21,9 +21,23 @@
     <a href="#decision">07 Score Lab</a>
     <a href="#demo">08 Demo</a>
     <a href="#cite">09 Cite</a>
+    <button class="present-btn" id="presentOpen" type="button" title="Open full-screen presentation (P)">Present ▸</button>
     <a class="paper-btn" href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">Paper ↗</a>
   </nav>
+  <div class="scroll-progress" id="scrollProgress"></div>
 </header>
+
+<nav class="chapter-rail" id="chapterRail" aria-label="Chapter navigation">
+  <a href="#motivation" data-ch="motivation"><span>01 MOTIVE</span><i></i></a>
+  <a href="#taxonomy" data-ch="taxonomy"><span>02 CORPUS</span><i></i></a>
+  <a href="#evidence" data-ch="evidence"><span>03 METHOD</span><i></i></a>
+  <a href="#rl" data-ch="rl"><span>04 DATA QC</span><i></i></a>
+  <a href="#cepl" data-ch="cepl"><span>05 TRAINING</span><i></i></a>
+  <a href="#results" data-ch="results"><span>06 RESULTS</span><i></i></a>
+  <a href="#decision" data-ch="decision"><span>07 SCORE</span><i></i></a>
+  <a href="#demo" data-ch="demo"><span>08 DEMO</span><i></i></a>
+  <a href="#cite" data-ch="cite"><span>09 CLOSE</span><i></i></a>
+</nav>
 
 <main id="top">
 
@@ -33,10 +47,14 @@
   <div class="wrap">
     <div class="hero-inner">
       <div class="hero-copy reveal in">
-        <div class="hero-badge"><span class="pulse"></span> CVPR 2026 &nbsp;·&nbsp; ARXIV:2506.01783 &nbsp;·&nbsp; FORENSIC DOSSIER</div>
+        <div class="hero-badge"><span class="pulse"></span> <b>CVPR 2026</b> &nbsp;·&nbsp; ARXIV:2506.01783 &nbsp;·&nbsp; INTERACTIVE PROJECT PAGE</div>
         <h1>Harnessing <em>Chain-of-Thought</em> Reasoning in Multimodal Large Language Models for Face Anti-Spoofing</h1>
         <p class="hero-authors">Honglu Zhang<sup>1,*</sup> &nbsp; Zhiqin Fang<sup>2,*</sup> &nbsp; Ningning Zhao<sup>1</sup> &nbsp; Saihui Hou<sup>3,†</sup> &nbsp; Long Ma<sup>1</sup> &nbsp; Renwang Pei<sup>1</sup> &nbsp; Zhaofeng He<sup>2,†</sup></p>
         <p class="hero-affil"><sup>1</sup> Didi Chuxing &nbsp; <sup>2</sup> Beijing University of Posts and Telecommunications &nbsp; <sup>3</sup> Beijing Normal University<br>* Equal contribution &nbsp;·&nbsp; † Corresponding author &nbsp;·&nbsp; CVPR 2026 (Open Access)</p>
+        <div class="hero-abstract">
+          <span class="ab-lbl">Abstract · condensed from the original paper</span>
+          <p>FaceCoT is the first large-scale VQA dataset tailored for Face Anti-Spoofing: 14 spoofing attack types with structured chain-of-thought annotations. An RL-refined caption model expands the corpus, and CoT-Enhanced Progressive Learning turns those descriptions into a training signal for cross-domain generalization.</p>
+        </div>
         <div class="hero-actions">
           <a class="btn primary" href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">Original Paper (arXiv) ↗</a>
           <a class="btn" href="https://github.com/zhanghl0/FaceCoT" target="_blank" rel="noopener">Official Dataset ↗</a>
@@ -45,7 +63,7 @@
       </div>
 
       <div class="dossier reveal in">
-        <div class="dossier-bar"><span>CASE FILE &nbsp;#2506.01783 &nbsp;·&nbsp; LIVE REASONING TRACE</span><b>6 STAGES</b></div>
+        <div class="dossier-bar"><span>CASE FILE &nbsp;#2506.01783 &nbsp;·&nbsp; CLICK ANY STAGE TO INSPECT</span><b id="heroPlayState">AUTO · 6 STAGES</b></div>
         <div class="dossier-body">
           <div class="dossier-visual">
             <canvas id="heroCanvas" width="380" height="380"></canvas>
@@ -416,7 +434,7 @@
         <li><span>04</span><div><b>Honest limits</b><p>Source datasets bound demographic diversity; rare subtypes such as Adultdull remain small; model weights and training code are still pending release. This page therefore provides analysis and visual explanation rather than model reproduction.</p></div></li>
       </ul>
       <div>
-        <div class="overline">BIBTEX</div>
+        <div class="bib-head"><div class="overline">BIBTEX</div><button class="copy-btn" id="copyBib" type="button">COPY BIBTEX</button></div>
         <pre class="bib" id="bibtex">@inproceedings{zhang2026facecot,
   title     = {Harnessing Chain-of-Thought Reasoning in Multimodal
                Large Language Models for Face Anti-Spoofing},
@@ -437,9 +455,28 @@
 
 </main>
 
+<!-- ================= PRESENTATION DECK ================= -->
+<div class="present-deck" id="presentDeck" role="dialog" aria-modal="true" aria-label="Presentation mode">
+  <div class="deck-top">
+    <span>FACECOT &nbsp;·&nbsp; <b>PRESENTATION MODE</b> &nbsp;·&nbsp; ARXIV:2506.01783</span>
+    <button class="deck-close" id="deckClose" type="button">EXIT [ESC]</button>
+  </div>
+  <div class="deck-stage" id="deckStage"></div>
+  <div class="deck-bottom">
+    <div class="deck-num">SLIDE <b id="deckNum">01</b> / <span id="deckTotal">10</span> &nbsp;·&nbsp; ← / → OR SPACE TO NAVIGATE &nbsp;·&nbsp; F FOR FULLSCREEN</div>
+    <div class="deck-controls">
+      <button id="deckPrev" type="button">← PREV</button>
+      <button id="deckNext" type="button">NEXT →</button>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="wrap footer-in">
-    <span>FACECOT PROJECT PAGE · INDEPENDENT SUPPLEMENTARY PRESENTATION · ALL QUANTITATIVE RESULTS CREDITED TO THE ORIGINAL AUTHORS</span>
+    <div>
+      <div>FACECOT PROJECT PAGE · INDEPENDENT SUPPLEMENTARY PRESENTATION · ALL QUANTITATIVE RESULTS CREDITED TO THE ORIGINAL AUTHORS</div>
+      <div style="margin-top:6px;color:var(--ink-3)">COLOPHON · SET IN GEORGIA &amp; SYSTEM MONOSPACE · ALL DIAGRAMS AND TEXTURES GENERATED IN-BROWSER · NO EXTERNAL CDN · NO REAL FACE PHOTOGRAPHS</div>
+    </div>
     <div class="footer-links">
       <a href="https://arxiv.org/abs/2506.01783" target="_blank" rel="noopener">arXiv ↗</a>
       <a href="https://github.com/zhanghl0/FaceCoT" target="_blank" rel="noopener">Official Dataset ↗</a>

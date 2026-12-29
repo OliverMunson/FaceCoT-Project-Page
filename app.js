@@ -3,9 +3,11 @@
    No external dependencies. All quantitative data in data.js.
 
    Module index
-     00  shared helpers, reveal-on-scroll, active-nav observer
+     00  shared helpers, reveal-on-scroll, active-nav, progress rail
      00b FIG.1 pipeline overview (procedural SVG, clickable)
-     01  hero procedural canvas + six-stage log animation
+     01  hero procedural canvas + clickable six-stage log
+     01b BibTeX copy button
+     01c Presentation Mode (full-screen lecture deck)
      02  attack taxonomy tree + subtype dossier
      03  six-stage evidence lab (procedural canvas)
      04  dual-reward RL rule demonstration + schematic audit grid
@@ -48,6 +50,21 @@
     });
   }, { rootMargin: "-30% 0px -60% 0px" });
   $$("main section[id]").forEach(s => secIO.observe(s));
+
+  const railLinks = $$("#chapterRail a");
+  const progressEl = $("#scrollProgress");
+  function onScrollChrome() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    if (progressEl) progressEl.style.width = (max > 0 ? (window.scrollY / max * 100) : 0).toFixed(2) + "%";
+    let current = "";
+    $$("main section[id]").forEach(s => {
+      if (s.getBoundingClientRect().top <= window.innerHeight * 0.42) current = s.id;
+    });
+    railLinks.forEach(a => a.classList.toggle("active", a.dataset.ch === current));
+  }
+  window.addEventListener("scroll", onScrollChrome, { passive: true });
+  window.addEventListener("resize", onScrollChrome);
+  onScrollChrome();
 
   /* ---------- FIG. 1 / whole-pipeline overview ---------- */
   function drawPipeline() {
@@ -101,12 +118,19 @@
     "SCAN 05 · PRINT ATTACK",
     "VERDICT · SPOOF DETECTED"
   ];
+  const heroPlayState = $("#heroPlayState");
   let heroActive = 0;
+  let heroAuto = true;
   function setHeroStage(i) {
     heroActive = i;
     logLines.forEach((l, k) => { l.classList.toggle("on", k === i); l.classList.toggle("done", k < i); });
     heroTag.textContent = heroStages[i];
   }
+  logLines.forEach((l, i) => l.addEventListener("click", () => {
+    heroAuto = false;
+    if (heroPlayState) heroPlayState.textContent = "MANUAL · STAGE " + String(i + 1).padStart(2, "0");
+    setHeroStage(i);
+  }));
   setHeroStage(0);
   let heroStepT = 0;
 
@@ -123,18 +147,32 @@
     for (let x = 0; x <= w; x += 24) { hctx.beginPath(); hctx.moveTo(x, 0); hctx.lineTo(x, h); hctx.stroke(); }
     for (let y = 0; y <= h; y += 24) { hctx.beginPath(); hctx.moveTo(0, y); hctx.lineTo(w, y); hctx.stroke(); }
 
-    // halftone / subpixel texture patch
+    // halftone / subpixel texture patch — density tightens on attribute inspection
     const rand = seeded(77);
-    for (let y = 58; y < h - 58; y += 7) {
-      for (let x = 58; x < w - 58; x += 7) {
+    const pitch = heroActive === 2 ? 5 : 7;
+    for (let y = 58; y < h - 58; y += pitch) {
+      for (let x = 58; x < w - 58; x += pitch) {
         const dx = (x - w / 2) / 118, dy = (y - h / 2) / 148;
         if (dx * dx + dy * dy > 1.05) continue;
         const v = rand();
-        const r = 0.6 + v * 1.15;
-        hctx.fillStyle = v > .55 ? "rgba(55,230,188,.24)" : "rgba(111,139,255,.16)";
+        const r = 0.55 + v * (heroActive === 2 ? 1.5 : 1.1);
+        hctx.fillStyle = heroActive === 5
+          ? (v > .55 ? "rgba(255,95,82,.30)" : "rgba(55,230,188,.14)")
+          : (v > .55 ? "rgba(55,230,188,.24)" : "rgba(111,139,255,.16)");
         hctx.beginPath(); hctx.arc(x, y, r, 0, Math.PI * 2); hctx.fill();
       }
     }
+    // fine measurement ticks along frame edges
+    hctx.strokeStyle = "rgba(109,118,129,.55)";
+    hctx.lineWidth = 1;
+    for (let x = 40; x <= w - 40; x += 20) {
+      const len = x % 100 === 0 ? 7 : 3;
+      hctx.beginPath(); hctx.moveTo(x, 16); hctx.lineTo(x, 16 + len); hctx.stroke();
+      hctx.beginPath(); hctx.moveTo(x, h - 16); hctx.lineTo(x, h - 16 - len); hctx.stroke();
+    }
+    hctx.fillStyle = "rgba(168,174,182,.7)";
+    hctx.font = "9px Consolas, monospace";
+    hctx.fillText(`ROI ${String(heroActive + 1).padStart(2, "0")}/06 · 448×448 · 0x${(77 + heroActive * 31).toString(16).toUpperCase()}`, 18, 24);
 
     // abstract face contour (no cartoon features)
     hctx.strokeStyle = "rgba(237,241,248,.48)";
@@ -187,6 +225,7 @@
   }
   requestAnimationFrame(drawHero);
   setInterval(() => {
+    if (!heroAuto || document.hidden) return;
     heroStepT++;
     if (heroStepT % 2 === 0) setHeroStage((heroActive + 1) % 6);
   }, 1700);
@@ -433,8 +472,10 @@
     const b = e.target.closest("button"); if (!b) return;
     stopPlay(); setStage(+b.dataset.i);
   });
-  $("#labPrev").addEventListener("click", () => { stopPlay(); setStage(stageIdx - 1); });
-  $("#labNext").addEventListener("click", () => { stopPlay(); setStage(stageIdx + 1); });
+  window.labPrevClick = () => { stopPlay(); setStage(stageIdx - 1); };
+  window.labNextClick = () => { stopPlay(); setStage(stageIdx + 1); };
+  $("#labPrev").addEventListener("click", window.labPrevClick);
+  $("#labNext").addEventListener("click", window.labNextClick);
   function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; $("#labPlay").textContent = "▶ Auto-play"; } }
   $("#labPlay").addEventListener("click", () => {
     if (playTimer) { stopPlay(); return; }
@@ -637,6 +678,23 @@
       s.appendChild(svg("text", { x: L - 10, y: y + 4, "text-anchor": "end", fill: "#6b7891", "font-size": 10 }, v + "%"));
     }
 
+    // label collision avoidance for the 11 right-hand names and 11 left-hand deltas
+    function relax(items, gap, top, bottom) {
+      items.sort((u, v) => u.y - v.y);
+      for (let k = 1; k < items.length; k++) items[k].y = Math.max(items[k].y, items[k - 1].y + gap);
+      if (items.length && items[items.length - 1].y > bottom) {
+        const shift = items[items.length - 1].y - bottom;
+        items.forEach(it => it.y -= shift);
+        for (let k = items.length - 2; k >= 0; k--) items[k].y = Math.min(items[k].y, items[k + 1].y - gap);
+      }
+      if (items.length && items[0].y < top) {
+        for (let k = 1; k < items.length; k++) items[k].y = Math.max(items[k].y, top + k * gap);
+      }
+      const map = {}; items.forEach(it => { map[it.i] = it.y; }); return map;
+    }
+    const rightY = relax(B.map((_, i) => ({ i, y: yOf(D.methods["Ours-All"][i][mi]) })), 16, T + 8, H - BOT - 8);
+    const leftY = relax(B.map((_, i) => ({ i, y: (yOf(D.methods["I-FAS"][i][mi]) + yOf(D.methods["Ours-All"][i][mi])) / 2 })), 15, T + 8, H - BOT - 8);
+
     B.forEach((name, i) => {
       const a = D.methods["I-FAS"][i][mi], b = D.methods["Ours-All"][i][mi];
       const ya = yOf(a), yb = yOf(b);
@@ -648,9 +706,11 @@
       g.appendChild(svg("circle", { cx: x1, cy: ya, r: 4.2, fill: "#f5b942" }));
       g.appendChild(svg("circle", { cx: x2, cy: yb, r: 4.2, fill: stroke }));
       const delta = resMetric === "auc" ? (b - a) : (a - b);
-      const mid = (ya + yb) / 2;
-      const lbl = svg("text", { x: x2 + 18, y: yb + 4, fill: "#a9b5ca", "font-size": 10.5 }, name);
-      const dl = svg("text", { x: x1 - 12, y: mid + 4, "text-anchor": "end", fill: stroke, "font-size": 10 },
+      const ry = rightY[i], ly = leftY[i];
+      if (Math.abs(ry - yb) > 3) g.appendChild(svg("line", { x1: x2 + 6, y1: yb, x2: x2 + 15, y2: ry, stroke: "#333d47", "stroke-width": 1 }));
+      if (Math.abs(ly - (ya + yb) / 2) > 3) g.appendChild(svg("line", { x1: x1 - 6, y1: (ya + yb) / 2, x2: x1 - 15, y2: ly, stroke: "#333d47", "stroke-width": 1 }));
+      const lbl = svg("text", { x: x2 + 18, y: ry + 4, fill: "#a9b5ca", "font-size": 10.5 }, name);
+      const dl = svg("text", { x: x1 - 18, y: ly + 4, "text-anchor": "end", fill: stroke, "font-size": 10 },
         (delta >= 0 ? "+" : "") + fmt(delta) + " " + (resMetric === "auc" ? "AUC" : "HTER↓"));
       g.appendChild(lbl); g.appendChild(dl);
       g.addEventListener("mouseenter", () => { line.setAttribute("stroke-width", 4); line.setAttribute("opacity", 1); lbl.setAttribute("fill", "#37e6bc"); });
@@ -842,6 +902,182 @@
     drawDec();
   });
   drawDec();
+
+  /* ========================================================================
+     01b / BIBTEX COPY
+     ======================================================================== */
+  const copyBtn = $("#copyBib");
+  if (copyBtn) copyBtn.addEventListener("click", () => {
+    const txt = $("#bibtex").innerText;
+    const done = () => { copyBtn.textContent = "COPIED ✓"; copyBtn.classList.add("done"); setTimeout(() => { copyBtn.textContent = "COPY BIBTEX"; copyBtn.classList.remove("done"); }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(done);
+    else {
+      const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove(); done();
+    }
+  });
+
+  /* ========================================================================
+     01c / PRESENTATION MODE — 10-slide lecture deck
+     ======================================================================== */
+  const cell = (lbl, big, desc, cls = "") =>
+    `<div class="deck-cell"><div class="lbl">${lbl}</div>${big ? `<div class="big ${cls}">${big}</div>` : ""}${desc || ""}</div>`;
+  const slide = (kicker, title, body) => `<div class="deck-slide"><div class="deck-kicker">${kicker}</div><h2 class="deck-h">${title}</h2><div class="deck-body">${body}</div></div>`;
+
+  const grp = {};
+  D.taxonomy.forEach(x => { grp[x.group] = grp[x.group] || { gold: 0, silver: 0, n: 0 }; grp[x.group].gold += x.gold; grp[x.group].silver += x.silver; grp[x.group].n++; });
+  const avg = (m, i) => D.methods[m][11][i];
+  const aucRows = D.benchmarks.map((b, i) => {
+    const a = D.methods["I-FAS"][i][1], o = D.methods["Ours-All"][i][1];
+    return { b, a, o, d: o - a };
+  }).sort((x, y) => y.d - x.d);
+  const barRows = aucRows.slice(0, 6).map(x =>
+    `<div class="deck-bar-row"><span>${x.b}</span><div class="deck-bar-track"><div class="deck-bar-fill" style="width:${x.a.toFixed(1)}%"></div><div class="deck-bar-fill ours" style="height:3px;margin-top:2px;width:${x.o.toFixed(1)}%"></div></div><span class="mint">+${fmt(x.d)}</span></div>`
+  ).join("");
+
+  const stageShort = [
+    ["01 &lt;Caption&gt;", "Global scene and capture context", "Printed photo / screen / mask in frame"],
+    ["02 &lt;Facial Description&gt;", "Localize the face region", "Contour, pose, bounding geometry"],
+    ["03 &lt;Facial Attributes&gt;", "Inspect surface micro-cues", "Halftone dots, moiré, specular edges"],
+    ["04 &lt;Reasoning&gt;", "Fuse global + local evidence", "Rule out live-skin and depth signals"],
+    ["05 &lt;Spoofing Description&gt;", "Name the attack mechanism", "2D print, screen replay, 3D mask"],
+    ["06 &lt;Conclusion&gt;", "Commit to Yes / No", "Spoofing present → binary verdict"]
+  ];
+  const stageCell = ([tag, h4, p]) => `<div class="deck-cell"><div class="lbl">${tag}</div><h4>${h4}</h4><p>${p}</p></div>`;
+
+  const slides = [
+    slide("CVPR 2026 · ARXIV:2506.01783 · INTERACTIVE PROJECT PAGE",
+      "Harnessing <em>Chain-of-Thought</em> Reasoning for Face Anti-Spoofing",
+      `<div class="deck-lead">Honglu Zhang<sup>1,*</sup>, Zhiqin Fang<sup>2,*</sup>, Ningning Zhao<sup>1</sup>, Saihui Hou<sup>3,†</sup>, Long Ma<sup>1</sup>, Renwang Pei<sup>1</sup>, Zhaofeng He<sup>2,†</sup> &nbsp;·&nbsp; <sup>1</sup>Didi Chuxing, <sup>2</sup>BUPT, <sup>3</sup>BNU</div>
+       <div class="deck-grid">
+         ${cell("FACECOT DATASET", "1.08M", "<p>Structured six-tag CoT VQA samples over 14 spoofing attack types.</p>", "mint")}
+         ${cell("AVG. AUC · 11 SETS", "97.77%", "<p>Against 93.71% for I-FAS, the strongest baseline in Table 1.</p>", "mint")}
+         ${cell("AVG. HTER · 11 SETS", "6.30%", "<p>Down from 11.30% for I-FAS; −5.00 percentage points.</p>", "mint")}
+       </div>`),
+
+    slide("01 / MOTIVATION", "A detector that cannot say <em>why</em> cannot generalize",
+      `<div class="deck-grid">
+         ${cell("A · SINGLE-MODALITY FAS", "72.58%", "<h4>Texture shortcuts</h4><p>ViT-L AUC on HiFiMask (3D). RGB-only models latch onto sensor and lighting artifacts.</p>", "alert")}
+         ${cell("B · ZERO-SHOT MLLM", "17.91 / 19.60%", "<h4>Fluent words, weak decisions</h4><p>Average HTER of MiniCPMV / Qwen2.5-VL; I-FAS is 11.30%. Language ability alone is not FAS ability.</p>", "alert")}
+         ${cell("C · FACECOT + CEPL", "6.30%", "<h4>Supervision for how to look</h4><p>Six structured stages force the encoder to examine scene, face, texture and attack mechanism.</p>", "mint")}
+       </div>`),
+
+    slide("01 / PIPELINE · FIG. 1", "One data-and-training chain, <em>five stages</em>",
+      `<div class="deck-grid">
+         ${cell("01 SOURCES", "14 types", "<p>CelebA-Spoof + Wild-FAS; in-the-lab and in-the-wild images.</p>")}
+         ${cell("02 GOLD100K", "100,000", "<p>GPT-4o annotation with attack-type hints; 98,976 first-pass matches, 581 hard cases corrected by hand.</p>", "mint")}
+         ${cell("03 SILVER982K", "982,468", "<p>SFT caption model + RL on unlabeled target corpus; 88% → 99.6% audited accuracy.</p>")}
+       </div>
+       <div class="deck-grid two">
+         ${cell("04 CEPL", "VEP → MJT", "<p>Stage 1 full-parameter SFT on CoT; Stage 2 keeps the vision encoder, resets connector + LLM, adds LoRA.</p>", "mint")}
+         ${cell("05 EVALUATION", "11 sets", "<p>Cross-domain protocol across CASIA, OULU, SIW, WMCA, HiFiMask, Rose-Youtu and more.</p>")}
+       </div>`),
+
+    slide("02 / CORPUS · APPENDIX TABLE 7", "An atlas of <em>14 attack types</em>",
+      `<div class="deck-grid four">
+         ${cell("PRINT · 7 TYPES", (grp["Print"].gold + grp["Print"].silver).toLocaleString(), `<p>Photo, Newspaper, Poster, Album, A4, Facial print, Upper body</p>`)}
+         ${cell("REPLAY · 3 TYPES", (grp["Replay"].gold + grp["Replay"].silver).toLocaleString(), `<p>Phone, Pad, PC screens</p>`)}
+         ${cell("3D MASK · 4 TYPES", (grp["3D Mask"].gold + grp["3D Mask"].silver).toLocaleString(), `<p>3D mask, Region mask, Garagekit, Adultdull</p>`)}
+         ${cell("LIVING · 1 CLASS", (grp["Live"].gold + grp["Live"].silver).toLocaleString(), `<p>Genuine faces in unconstrained scenes</p>`, "mint")}
+       </div>
+       <div class="deck-grid two">
+         ${cell("GOLD100K", grp["Print"].gold + grp["Replay"].gold + grp["3D Mask"].gold + grp["Live"].gold, "<p>Exact human-calibrated CoT annotations used to train the caption model.</p>", "mint")}
+         ${cell("SILVER982K", (grp["Print"].silver + grp["Replay"].silver + grp["3D Mask"].silver + grp["Live"].silver).toLocaleString(), "<p>RL-refined caption-model annotations; the scale that makes CEPL work.</p>")}
+       </div>`),
+
+    slide("03 / METHOD · §3.2 COT STRUCTURE", "Inside the <em>global → local → verdict</em> chain",
+      `<div class="deck-grid">${stageShort.slice(0, 3).map(stageCell).join("")}</div>
+       <div class="deck-grid">${stageShort.slice(3).map(stageCell).join("")}</div>`),
+
+    slide("04 / DATA QC · §3.3 &amp; APPENDIX 2.1", "How 88% became <em>99.6%</em> annotation accuracy",
+      `<div class="deck-grid two">
+         ${cell("TWO VERIFIABLE REWARDS", "r_acc + r_fmt", "<ul><li><b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]</li><li><b>r_fmt</b> = 1[output matches all six XML tags]</li><li>KL penalty to the frozen SFT reference</li></ul>", "mint")}
+         ${cell("2,000-SAMPLE AUDIT", "88% → 99.6%", "<ul><li>No learned judge model, no human-in-the-loop per sample</li><li>Unlocks 982K Silver annotations for CEPL</li></ul>", "mint")}
+       </div>
+       <div class="deck-lead">Rule-checkable rewards turn a noisy caption model into a scalable annotation engine — the quiet enabler behind the 1.08M corpus.</div>`),
+
+    slide("05 / TRAINING · §4.1–4.2 CEPL", "Separate <em>learning to see</em> from learning to decide",
+      `<div class="deck-grid">
+         ${cell("STAGE 1 · VEP", "CoT only", "<p>Full-parameter SFT on CoT text. Sharpens the vision encoder on spoofing artifacts without binary-label interference.</p>")}
+         ${cell("STAGE 2 · MJT", "Reset + LoRA", "<p>Keep Stage-1 encoder; restore connector and LLM to pretrained weights; attach LoRA; train CoT + binary labels jointly.</p>", "mint")}
+         ${cell("GOLD100K ABLATION", "−1.19 HTER", "<p>Single-stage 8.84 / 95.91 → CEPL 7.65 / 96.59 (HTER / AUC). An optional Stage-3 RL lifts AUC to 96.82.</p>", "mint")}
+       </div>`),
+
+    slide("06 / RESULTS · TABLE 1 · AUC ↑", "Where the <em>+4.06 AUC</em> actually comes from",
+      `<div class="deck-grid two">
+         ${cell("TOP GAINS OVER I-FAS (AUC)", "+4.06 avg.", `<div class="deck-bars">${barRows}</div><p style="margin-top:12px;font-size:11.5px;color:var(--ink-3)">Blue bar = I-FAS · Mint bar = Ours-All · Δ in percentage points</p>`, "mint")}
+         ${cell("ELEVEN CROSS-DOMAIN SETS", "97.77%", `<p>Average AUC and 6.30% average HTER across CASIA-MFSD, CASIA-SURF-3DMask, HKBU-MARs-V1+, HiFiMask, MSU-MFSD, OULU-NPU, Replay-Attack, Rose-Youtu, SIW, SIW-M-V2 and WMCA.</p><p style="margin-top:10px;color:var(--ink-3);font-size:11.5px">Every Δ computed against I-FAS (93.71% avg. AUC, 11.30% avg. HTER), the strongest baseline in Table 1.</p>`, "mint")}
+       </div>`),
+
+    slide("07 / GENERALITY · APPENDIX TABLES 8–10", "It transfers across <em>backbones, attacks, domains</em>",
+      `<div class="deck-grid">
+         ${cell("BACKBONE · QWEN2.5-VL-7B", "19.60 → 9.32", "<h4>Avg. HTER ↓</h4><p>Zero-shot → FaceCoT + CEPL; AUC 83.75 → 95.72.</p>", "mint")}
+         ${cell("BACKBONE · MINICPMV-2.6-8B", "17.91 → 6.30", "<h4>Avg. HTER ↓</h4><p>Zero-shot → FaceCoT + CEPL; AUC 87.32 → 97.77.</p>", "mint")}
+         ${cell("ROSE-YOUTU · PRINTED PAPER", "0.0 → 95.5%", "<h4>Per-attack accuracy</h4><p>Quivering print (Pq, n=200): zero-shot completely fails; FaceCoT SFT succeeds.</p>", "mint")}
+       </div>
+       <div class="deck-grid two">
+         ${cell("4-DOMAIN LEAVE-ONE-OUT", "99.50 → 99.85%", "<p>Average AUC over four splits; average HTER 1.33% → 1.06% (Appendix Table 10).</p>", "mint")}
+         ${cell("DATA-SCALE TREND", "8.56 → 6.30%", "<p>CelebA-only → 100K → full 1.08M corpus on average HTER across the 11 benchmarks.</p>", "mint")}
+       </div>`),
+
+    slide("08 / SCORE &amp; LIMITS · EQ. (2)", "From generated tokens to a <em>continuous score</em>",
+      `<div class="deck-grid two">
+         ${cell("FIRST-TOKEN LOGITS · BEAM = 1", "p_real = σ(ℓ_No − ℓ_Yes)", "<p>The question asks whether spoofing is present, so ℓ_No is the real-face token. Continuous p_real makes ROC / AUC / HTER computation possible; the interactive decision plane is in Section 07 of the page.</p>", "mint")}
+         ${cell("HONEST LIMITS", "Not reproduced", "<p>Source datasets bound demographic diversity; rare subtypes such as Adultdull remain small; model weights and training code are not released. This page provides analysis, diagrams and verified published results rather than model inference.</p>")}
+       </div>
+       <div class="deck-lead">Paper: arxiv.org/abs/2506.01783 &nbsp;·&nbsp; Official dataset: github.com/zhanghl0/FaceCoT &nbsp;·&nbsp; Press ESC to return to the interactive page.</div>`)
+  ];
+
+  const deckStage = $("#deckStage");
+  const slideEls = slides.map(h => {
+    const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild;
+  });
+  slideEls.forEach(el => deckStage.appendChild(el));
+  $("#deckTotal").textContent = String(slideEls.length).padStart(2, "0");
+  let deckIdx = 0;
+  function showSlide(i) {
+    deckIdx = Math.max(0, Math.min(slideEls.length - 1, i));
+    slideEls.forEach((el, k) => el.classList.toggle("active", k === deckIdx));
+    $("#deckNum").textContent = String(deckIdx + 1).padStart(2, "0");
+  }
+  function openDeck() {
+    document.body.classList.add("present-mode");
+    showSlide(0);
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+  function closeDeck() {
+    document.body.classList.remove("present-mode");
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  $("#presentOpen").addEventListener("click", openDeck);
+  $("#deckClose").addEventListener("click", closeDeck);
+  $("#deckPrev").addEventListener("click", () => showSlide(deckIdx - 1));
+  $("#deckNext").addEventListener("click", () => showSlide(deckIdx + 1));
+  document.addEventListener("keydown", e => {
+    const inPresent = document.body.classList.contains("present-mode");
+    if (inPresent) {
+      if (e.key === "Escape") closeDeck();
+      else if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); showSlide(deckIdx + 1); }
+      else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); showSlide(deckIdx - 1); }
+      else if (e.key === "f" || e.key === "F") {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      }
+      return;
+    }
+    if (e.key === "p" || e.key === "P") {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA") openDeck();
+    }
+    // arrow keys step through the six-stage evidence lab when not in a form control
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowRight" && window.labNextClick) window.labNextClick();
+    if (e.key === "ArrowLeft" && window.labPrevClick) window.labPrevClick();
+  });
+  showSlide(0);
 
   window.__facecotReady = true;
 })();
