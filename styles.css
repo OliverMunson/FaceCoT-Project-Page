@@ -84,7 +84,7 @@ button { font-family: inherit; }
 .nav a:hover, .nav a.active { color: var(--ink); }
 .nav a.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--mint); }
 .nav .paper-btn, .nav .present-btn {
-  border: 1px solid var(--line-2); color: var(--ink-2); background: transparent; padding: 6px 11px;
+  border: 1px solid var(--line-2); color: var(--ink-2); background: transparent; padding: 6px 11px; white-space: nowrap;
   transition: all .25s var(--ease);
 }
 .nav .paper-btn:hover, .nav .present-btn:hover { border-color: var(--mint); color: var(--mint); }
@@ -363,7 +363,7 @@ section { position: relative; border-top: 1px solid var(--line); }
 .rl-verdict span { font-family: var(--mono); font-size: 9.5px; padding: 4px 8px; border: 1px solid var(--line-2); color: var(--ink-2); }
 .rl-verdict span.pass { border-color: var(--mint); color: var(--mint); }
 .rl-verdict span.fail { border-color: var(--alert); color: var(--alert); }
-.audit-grid { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 18px 0; }
+.audit-grid { display: grid; grid-template-columns: repeat(25, 1fr); gap: 2px; margin: 18px 0; }
 .audit-cell { aspect-ratio: 1; background: var(--line); transition: background .35s; }
 .audit-cell.bad { background: var(--alert); }
 .audit-cell.good { background: var(--mint); }
@@ -382,7 +382,7 @@ section { position: relative; border-top: 1px solid var(--line); }
 .cepl-top { display: flex; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; }
 .cepl-stage {
   display: flex; flex-direction: column; padding: 12px 18px; border: 1px solid var(--line);
-  font-family: var(--mono); color: var(--ink-3); cursor: pointer; transition: all .22s; text-align: left;
+  background: var(--bg-2); font-family: var(--mono); color: var(--ink-3); cursor: pointer; transition: all .22s; text-align: left;
 }
 .cepl-stage b { font-size: 10.5px; letter-spacing: .1em; }
 .cepl-stage small { font-size: 9.5px; margin-top: 3px; }

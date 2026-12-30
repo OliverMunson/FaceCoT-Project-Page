@@ -309,7 +309,7 @@
       <div class="kv"><span>Gold share</span><b>${gPct}%</b></div>
       <div class="bar-track"><div class="bar-fill" style="width:${gPct}%"></div></div>
       <div class="bar-track"><div class="bar-fill silver" style="width:100%"></div></div>
-      <div class="hint-box"><span class="lbl">GOLD-ANNOTATION HINT (VERBATIM)</span>"${esc(item.hint)}"</div>
+      <div class="hint-box"><span class="lbl">GOLD-ANNOTATION HINT · APPENDIX TABLE 5</span>${item.hint ? '"' + esc(item.hint) + '"' : 'No additional hint specified in the paper ("Else | -" in Appendix Table 5)'}</div>
       <p class="lab-note">Group totals: ${["Print","Replay","3D Mask","Live"].map(g => g + " " + D.taxonomy.filter(x=>x.group===g).reduce((s,x)=>s+x.gold+x.silver,0).toLocaleString()).join(" · ")}</p>
     `;
   }
@@ -511,7 +511,11 @@
   ];
   let rlIdx = 0, rlApplied = false;
   const auditRand = seeded(999);
-  const auditFlags = Array.from({ length: 200 }, () => auditRand() < 0.12); // 12% wrong under SFT-only
+  // 250 schematic cells: exactly 30 failures (88.0%) before RL, 1 residual (99.6%) after RL
+  // — the same proportions as the paper's 2,000-sample audit, not a model run.
+  const auditBad = new Set();
+  while (auditBad.size < 30) auditBad.add(Math.floor(auditRand() * 250));
+  const auditFlags = Array.from({ length: 250 }, (_, i) => auditBad.has(i));
 
   function renderRL() {
     $("#rlSamples").innerHTML = RL_SAMPLES.map((s, i) => `
@@ -531,7 +535,7 @@
   function drawAudit() {
     const grid = $("#auditGrid");
     grid.innerHTML = "";
-    const residualBad = auditFlags.indexOf(true); // ~0.4% residual errors at 2,000-item scale
+    const residualBad = auditFlags.indexOf(true); // 1 / 250 = 99.6%, matching the paper's audit proportion
     auditFlags.forEach((bad, i) => {
       const cell = document.createElement("div");
       const effectiveBad = rlApplied ? (i === residualBad) : bad;
@@ -575,7 +579,7 @@
     const state = ceplStage === 0
       ? ["FULL SFT", "FULL SFT", "FULL SFT"]
       : ceplStage === 1
-      ? ["KEPT / FROZEN", "RESET → LoRA", "RESET → LoRA"]
+      ? ["RETAINED", "RESET → LoRA", "RESET → LoRA"]
       : ["SHARPENED", "DISCARDED", "DISCARDED"];
 
     const colX = [[60, 265, 470], [660, 865, 1070]];
@@ -585,7 +589,7 @@
         const x = colX[c][i], y = 108, w = 180, h = 116;
         const st = c === 0 ? (ceplStage === 0 ? "FULL SFT" : "COT WARM") : (ceplStage === 1 ? state[i] : "—");
         const reset = c === 1 && ceplStage >= 1 && i > 0;
-        const frozen = c === 1 && ceplStage === 1 && i === 0;
+        const inherited = c === 1 && ceplStage === 1 && i === 0;
         const stroke = activeCol ? (reset ? "#ff5f52" : "#37e6bc") : "#2b3952";
         const fill = activeCol ? (reset ? "rgba(255,95,82,.07)" : "rgba(55,230,188,.06)") : "#0c1019";
         s.appendChild(svg("rect", { x, y, width: w, height: h, fill, stroke, "stroke-width": activeCol ? 1.6 : 1 }));
@@ -596,7 +600,7 @@
         if (c === 1 && ceplStage === 1 && i > 0) {
           s.appendChild(svg("text", { x: x + 14, y: y + 104, fill: "#a9b5ca", "font-size": 9.5 }, "+ LoRA bypass (r << d)"));
         }
-        if (frozen) s.appendChild(svg("text", { x: x + 14, y: y + 104, fill: "#a9b5ca", "font-size": 9.5 }, "inherited weights"));
+        if (inherited) s.appendChild(svg("text", { x: x + 14, y: y + 104, fill: "#a9b5ca", "font-size": 9.5 }, "retained from Stage 1"));
         if (i < 2) {
           const ax = x + w, bx = colX[c][i + 1];
           const lineColor = activeCol ? (reset ? "#ff5f52" : "#37e6bc") : "#2b3952";
@@ -948,7 +952,7 @@
   const slides = [
     slide("CVPR 2026 · ARXIV:2506.01783 · INTERACTIVE PROJECT PAGE",
       "Harnessing <em>Chain-of-Thought</em> Reasoning for Face Anti-Spoofing",
-      `<div class="deck-lead">Honglu Zhang<sup>1,*</sup>, Zhiqin Fang<sup>2,*</sup>, Ningning Zhao<sup>1</sup>, Saihui Hou<sup>3,†</sup>, Long Ma<sup>1</sup>, Renwang Pei<sup>1</sup>, Zhaofeng He<sup>2,†</sup> &nbsp;·&nbsp; <sup>1</sup>Didi Chuxing, <sup>2</sup>BUPT, <sup>3</sup>BNU</div>
+      `<div class="deck-lead">Honglu Zhang<sup>1,*</sup>, Zhiqin Fang<sup>2,*</sup>, Ningning Zhao<sup>1,*</sup>, Saihui Hou<sup>3,†</sup>, Long Ma<sup>1</sup>, Renwang Pei<sup>1</sup>, Zhaofeng He<sup>2,†</sup> &nbsp;·&nbsp; <sup>1</sup>Didi Chuxing, <sup>2</sup>BUPT, <sup>3</sup>BNU &nbsp;·&nbsp; * Equal contribution, † Corresponding author</div>
        <div class="deck-grid">
          ${cell("FACECOT DATASET", "1.08M", "<p>Structured six-tag CoT VQA samples over 14 spoofing attack types.</p>", "mint")}
          ${cell("AVG. AUC · 11 SETS", "97.77%", "<p>Against 93.71% for I-FAS, the strongest baseline in Table 1.</p>", "mint")}
@@ -973,7 +977,7 @@
          ${cell("05 EVALUATION", "11 sets", "<p>Cross-domain protocol across CASIA, OULU, SIW, WMCA, HiFiMask, Rose-Youtu and more.</p>")}
        </div>`),
 
-    slide("02 / CORPUS · APPENDIX TABLE 7", "An atlas of <em>14 attack types</em>",
+    slide("02 / CORPUS · APPENDIX TABLES 5 &amp; 6", "An atlas of <em>14 attack types</em>",
       `<div class="deck-grid four">
          ${cell("PRINT · 7 TYPES", (grp["Print"].gold + grp["Print"].silver).toLocaleString(), `<p>Photo, Newspaper, Poster, Album, A4, Facial print, Upper body</p>`)}
          ${cell("REPLAY · 3 TYPES", (grp["Replay"].gold + grp["Replay"].silver).toLocaleString(), `<p>Phone, Pad, PC screens</p>`)}
@@ -989,9 +993,9 @@
       `<div class="deck-grid">${stageShort.slice(0, 3).map(stageCell).join("")}</div>
        <div class="deck-grid">${stageShort.slice(3).map(stageCell).join("")}</div>`),
 
-    slide("04 / DATA QC · §3.3 &amp; APPENDIX 2.1", "How 88% became <em>99.6%</em> annotation accuracy",
+    slide("04 / DATA QC · §3.3 &amp; APPENDIX 2.1 / 3.4", "How 88% became <em>99.6%</em> annotation accuracy",
       `<div class="deck-grid two">
-         ${cell("TWO VERIFIABLE REWARDS", "r_acc + r_fmt", "<ul><li><b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]</li><li><b>r_fmt</b> = 1[output matches all six XML tags]</li><li>KL penalty to the frozen SFT reference</li></ul>", "mint")}
+         ${cell("TWO VERIFIABLE REWARDS", "r_acc + r_fmt", "<ul><li><b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]</li><li><b>r_fmt</b> = 1[output matches all six XML tags]</li><li>KL penalty to the fixed SFT reference</li></ul>", "mint")}
          ${cell("2,000-SAMPLE AUDIT", "88% → 99.6%", "<ul><li>No learned judge model, no human-in-the-loop per sample</li><li>Unlocks 982K Silver annotations for CEPL</li></ul>", "mint")}
        </div>
        <div class="deck-lead">Rule-checkable rewards turn a noisy caption model into a scalable annotation engine — the quiet enabler behind the 1.08M corpus.</div>`),
@@ -1009,20 +1013,20 @@
          ${cell("ELEVEN CROSS-DOMAIN SETS", "97.77%", `<p>Average AUC and 6.30% average HTER across CASIA-MFSD, CASIA-SURF-3DMask, HKBU-MARs-V1+, HiFiMask, MSU-MFSD, OULU-NPU, Replay-Attack, Rose-Youtu, SIW, SIW-M-V2 and WMCA.</p><p style="margin-top:10px;color:var(--ink-3);font-size:11.5px">Every Δ computed against I-FAS (93.71% avg. AUC, 11.30% avg. HTER), the strongest baseline in Table 1.</p>`, "mint")}
        </div>`),
 
-    slide("07 / GENERALITY · APPENDIX TABLES 8–10", "It transfers across <em>backbones, attacks, domains</em>",
+    slide("07 / GENERALITY · APPENDIX TABLES 7–9", "It transfers across <em>backbones, attacks, domains</em>",
       `<div class="deck-grid">
          ${cell("BACKBONE · QWEN2.5-VL-7B", "19.60 → 9.32", "<h4>Avg. HTER ↓</h4><p>Zero-shot → FaceCoT + CEPL; AUC 83.75 → 95.72.</p>", "mint")}
          ${cell("BACKBONE · MINICPMV-2.6-8B", "17.91 → 6.30", "<h4>Avg. HTER ↓</h4><p>Zero-shot → FaceCoT + CEPL; AUC 87.32 → 97.77.</p>", "mint")}
          ${cell("ROSE-YOUTU · PRINTED PAPER", "0.0 → 95.5%", "<h4>Per-attack accuracy</h4><p>Quivering print (Pq, n=200): zero-shot completely fails; FaceCoT SFT succeeds.</p>", "mint")}
        </div>
        <div class="deck-grid two">
-         ${cell("4-DOMAIN LEAVE-ONE-OUT", "99.50 → 99.85%", "<p>Average AUC over four splits; average HTER 1.33% → 1.06% (Appendix Table 10).</p>", "mint")}
+         ${cell("4-DOMAIN LEAVE-ONE-OUT", "99.50 → 99.85%", "<p>Average AUC over four splits; average HTER 1.33% → 1.06% (Appendix Table 7).</p>", "mint")}
          ${cell("DATA-SCALE TREND", "8.56 → 6.30%", "<p>CelebA-only → 100K → full 1.08M corpus on average HTER across the 11 benchmarks.</p>", "mint")}
        </div>`),
 
     slide("08 / SCORE &amp; LIMITS · EQ. (2)", "From generated tokens to a <em>continuous score</em>",
       `<div class="deck-grid two">
-         ${cell("FIRST-TOKEN LOGITS · BEAM = 1", "p_real = σ(ℓ_No − ℓ_Yes)", "<p>The question asks whether spoofing is present, so ℓ_No is the real-face token. Continuous p_real makes ROC / AUC / HTER computation possible; the interactive decision plane is in Section 07 of the page.</p>", "mint")}
+         ${cell("FIRST-TOKEN LOGITS · BEAM = 1", "p_real = σ(ℓ_No − ℓ_Yes)", "<p>Eq. (2) assigns ℓ_No to the real class and ℓ_Yes to spoof (inferred from the formula; exact question wording is not printed). Continuous p_real makes ROC / AUC / HTER computation possible; the interactive plane is in Section 07.</p>", "mint")}
          ${cell("HONEST LIMITS", "Not reproduced", "<p>Source datasets bound demographic diversity; rare subtypes such as Adultdull remain small; model weights and training code are not released. This page provides analysis, diagrams and verified published results rather than model inference.</p>")}
        </div>
        <div class="deck-lead">Paper: arxiv.org/abs/2506.01783 &nbsp;·&nbsp; Official dataset: github.com/zhanghl0/FaceCoT &nbsp;·&nbsp; Press ESC to return to the interactive page.</div>`)

@@ -10,12 +10,16 @@
 
    Source map
      benchmarks / methods .................. Table 1 (11 cross-domain sets)
-     taxonomy ............................. Appendix Table 7 (exact counts)
+     taxonomy counts ....................... Appendix Table 6 (exact counts)
+     taxonomy hints ........................ Appendix Table 5 (Else | - for others)
      cepl ................................. Table 2 (CEPL ablations)
-     dg ................................... Appendix Table 10 (4-domain LOO)
+     dg ................................... Appendix Table 7 (4-domain LOO)
      roseYoutu ............................ Appendix Table 8 (per-attack acc)
-     backbones ............................ Appendix Table 9 (backbone )
-     ablations ............................ Tables 2 / 6 and Appendix 3.5
+     backbones ............................ Appendix Table 9 (backbone generality)
+     ablations.cot448 ...................... Table 3 (CoT data ablation, 448 px)
+     ablations.resSingle ................... Table 4 (resolution ablation)
+     ablations.lowRes ...................... Appendix Table 11 (CoT ablation, 224 px)
+     ablations.rlData ...................... Appendix Table 10 (SFT vs. SFT+RL CoT)
    Array convention for methods: 11 entries of [HTER %, AUC %], then the
    published "Avg." entry [avg HTER %, avg AUC %].
    ========================================================================== */
@@ -36,7 +40,8 @@ window.FACECOT_DATA = {
     "Ours-100K":    [[0.00,100.00],[1.33,99.79],[11.74,96.37],[18.63,88.52],[4.58,99.56],[12.70,92.99],[7.37,97.07],[5.51,98.57],[0.03,99.97],[9.50,95.93],[12.77,93.66],[7.65,96.59]],
     "Ours-All":     [[0.00,100.00],[0.40,99.98],[7.34,98.39],[15.93,91.30],[5.00,99.35],[5.86,97.72],[12.75,95.53],[4.56,99.12],[0.48,99.96],[6.81,97.61],[10.16,96.52],[6.30,97.77]]
   },
-  // 14 spoofing subtypes + living, exact counts from Appendix Table 7
+  // 14 spoofing subtypes + living; exact counts from Appendix Table 6,
+  // verbatim hints from Appendix Table 5 (all other categories: "Else | -")
   taxonomy: [
     { group: "Print",      name: "Photo",        gold: 5000,  silver: 138373, hint: "Photographing a printed photo constitutes spoofing." },
     { group: "Print",      name: "Newspaper",    gold: 3000,  silver: 14425,  hint: "Photographing a newspaper page constitutes spoofing." },
@@ -48,11 +53,11 @@ window.FACECOT_DATA = {
     { group: "Replay",     name: "Phone",        gold: 10000, silver: 66434,  hint: "Photographing a phone screen constitutes spoofing." },
     { group: "Replay",     name: "Pad",          gold: 10000, silver: 48516,  hint: "Photographing a tablet display constitutes spoofing." },
     { group: "Replay",     name: "PC",           gold: 5000,  silver: 31072,  hint: "Photographing a computer screen constitutes spoofing." },
-    { group: "3D Mask",    name: "3D mask",      gold: 12768, silver: 52637,  hint: "Physical three-dimensional face mask." },
-    { group: "3D Mask",    name: "Region mask",  gold: 10579, silver: 33285,  hint: "Partial mask covering selected facial regions." },
-    { group: "3D Mask",    name: "Garagekit",    gold: 1488,  silver: 4505,   hint: "Garage-kit style mask replica." },
-    { group: "3D Mask",    name: "Adultdull",    gold: 165,   silver: 1454,   hint: "Rare adult-dull mask variant." },
-    { group: "Live",       name: "Living",       gold: 25000, silver: 367608, hint: "Genuine live face captured in unconstrained scenes." }
+    { group: "3D Mask",    name: "3D mask",      gold: 12768, silver: 52637,  hint: null },
+    { group: "3D Mask",    name: "Region mask",  gold: 10579, silver: 33285,  hint: null },
+    { group: "3D Mask",    name: "Garagekit",    gold: 1488,  silver: 4505,   hint: null },
+    { group: "3D Mask",    name: "Adultdull",    gold: 165,   silver: 1454,   hint: null },
+    { group: "Live",       name: "Living",       gold: 25000, silver: 367608, hint: null }
   ],
   // CEPL ablations on FaceCoT-Gold100K (Table 2)
   cepl: [
@@ -60,7 +65,7 @@ window.FACECOT_DATA = {
     { name: "CEPL (VEP → MJT)",         hter: 7.65, auc: 96.59, note: "Vision-encoder pre-training then multi-task joint training" },
     { name: "CEPL + Stage-3 RL",        hter: 7.80, auc: 96.82, note: "Extra RL on reused Stage-2 data" }
   ],
-  // 4-domain domain-generalization protocol (Appendix Table 10)
+  // 4-domain domain-generalization protocol (Appendix Table 7)
   dg: [
     { split: "O&C&I → M", ifasH: 0.32, ifasA: 99.88, oursH: 0.42, oursA: 99.92 },
     { split: "O&M&I → C", ifasH: 0.04, ifasA: 99.99, oursH: 0.00, oursA: 100.00 },
@@ -86,6 +91,7 @@ window.FACECOT_DATA = {
     { name: "MiniCPMV-2.6-8B", mode: "FaceCoT+CEPL", hter: 6.30, auc: 97.77 }
   ],
   // CoT data / resolution / RL annotation quality ablations
+  // cot448: Table 3; resSingle: Table 4; lowRes: Appendix Table 11; rlData: Appendix Table 10
   ablations: {
     cot448:  [ { name: "Binary labels only", hter: 9.07, auc: 95.05 }, { name: "Label + CoT", hter: 7.65, auc: 96.59 } ],
     resSingle:[ { name: "224 x 224", hter: 11.28, auc: 94.05 }, { name: "448 x 448", hter: 8.84, auc: 95.91 } ],

@@ -49,7 +49,7 @@
       <div class="hero-copy reveal in">
         <div class="hero-badge"><span class="pulse"></span> <b>CVPR 2026</b> &nbsp;·&nbsp; ARXIV:2506.01783 &nbsp;·&nbsp; INTERACTIVE PROJECT PAGE</div>
         <h1>Harnessing <em>Chain-of-Thought</em> Reasoning in Multimodal Large Language Models for Face Anti-Spoofing</h1>
-        <p class="hero-authors">Honglu Zhang<sup>1,*</sup> &nbsp; Zhiqin Fang<sup>2,*</sup> &nbsp; Ningning Zhao<sup>1</sup> &nbsp; Saihui Hou<sup>3,†</sup> &nbsp; Long Ma<sup>1</sup> &nbsp; Renwang Pei<sup>1</sup> &nbsp; Zhaofeng He<sup>2,†</sup></p>
+        <p class="hero-authors">Honglu Zhang<sup>1,*</sup> &nbsp; Zhiqin Fang<sup>2,*</sup> &nbsp; Ningning Zhao<sup>1,*</sup> &nbsp; Saihui Hou<sup>3,†</sup> &nbsp; Long Ma<sup>1</sup> &nbsp; Renwang Pei<sup>1</sup> &nbsp; Zhaofeng He<sup>2,†</sup></p>
         <p class="hero-affil"><sup>1</sup> Didi Chuxing &nbsp; <sup>2</sup> Beijing University of Posts and Telecommunications &nbsp; <sup>3</sup> Beijing Normal University<br>* Equal contribution &nbsp;·&nbsp; † Corresponding author &nbsp;·&nbsp; CVPR 2026 (Open Access)</p>
         <div class="hero-abstract">
           <span class="ab-lbl">Abstract · condensed from the original paper</span>
@@ -90,8 +90,8 @@
     <div class="hero-stats reveal in">
       <div class="stat"><div class="stat-v mint">1.08<small>M</small></div><div class="stat-k">Structured CoT VQA samples</div></div>
       <div class="stat"><div class="stat-v">14</div><div class="stat-k">Spoofing attack subtypes</div></div>
-      <div class="stat"><div class="stat-v">+4.06<small>%</small></div><div class="stat-k">Avg. AUC vs. I-FAS baseline</div></div>
-      <div class="stat"><div class="stat-v">−5.00<small>%</small></div><div class="stat-k">Avg. HTER vs. I-FAS baseline</div></div>
+      <div class="stat"><div class="stat-v">+4.06<small> pp</small></div><div class="stat-k">Avg. AUC vs. I-FAS baseline</div></div>
+      <div class="stat"><div class="stat-v">−5.00<small> pp</small></div><div class="stat-k">Avg. HTER vs. I-FAS baseline</div></div>
     </div>
   </div>
 </section>
@@ -129,7 +129,7 @@
     </div>
 
     <figure class="pipeline reveal">
-      <div class="pipeline-head"><span>FIG. 1 · ORIGINAL SCHEMATIC</span><span>THE WHOLE PIPELINE IN ONE VIEW — CLICK ANY BLOCK TO JUMP</span></div>
+      <div class="pipeline-head"><span>FIG. 1 · RECONSTRUCTED PIPELINE</span><span>THE WHOLE PIPELINE IN ONE VIEW — CLICK ANY BLOCK TO JUMP</span></div>
       <svg id="pipelineSvg" viewBox="0 0 1200 268" role="img" aria-label="FaceCoT data and training pipeline overview"></svg>
       <figcaption>Reconstructed from Sections 3–5 of the paper. Blue = image sources, mint = annotated CoT supervision, amber = reinforcement-learning quality gate. All numbers are published values; the schematic itself is drawn for this project page.</figcaption>
     </figure>
@@ -142,9 +142,9 @@
     <div class="sec-head reveal">
       <div class="sec-num">02 / CORPUS</div>
       <div>
-        <div class="overline">Reconstructed from Appendix Table 7</div>
+        <div class="overline">Exact counts from Appendix Table 6 · hints from Appendix Table 5</div>
         <h2 class="sec-title">An atlas of <em>14 attack types</em></h2>
-        <p class="sec-kicker">Built on CelebA-Spoof and Wild-FAS (WFAS). Gold100K is GPT-4o + expert calibration; Silver982K comes from the RL-refined caption model. Select any subtype to inspect its exact composition and the hint used during Gold annotation.</p>
+        <p class="sec-kicker">Built on CelebA-Spoof and Wild-FAS (WFAS). Gold100K is GPT-4o + expert calibration; Silver982K comes from the RL-refined caption model. Select any subtype to inspect its exact composition and the paper's Gold-annotation hint where one is specified.</p>
       </div>
     </div>
     <div class="tax-layout reveal">
@@ -213,7 +213,7 @@
       <div>
         <div class="overline">Rule-verifiable rewards, no neural judge</div>
         <h2 class="sec-title">How 88% became <em>99.6%</em> annotation accuracy</h2>
-        <p class="sec-kicker">Gold100K trains a caption model; two checkable rewards then steer RL over unlabeled target-corpus images. Inspect four representative candidate outputs, check the two reward rules, and see how the published audit accuracy moves from 88% to 99.6% (Section 3.3 / Appendix 2.1).</p>
+        <p class="sec-kicker">Gold100K trains a caption model; two checkable rewards then steer RL over unlabeled target-corpus images. Inspect four representative candidate outputs, check the two reward rules, and see how the published audit accuracy moves from 88% to 99.6% (Section 3.3 / Appendix 2.1 &amp; 3.4).</p>
       </div>
     </div>
     <div class="rl-layout reveal">
@@ -222,7 +222,7 @@
         <div class="sample-list" id="rlSamples"></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><span>SCHEMATIC AUDIT · 200 CELLS</span><span id="auditStatus">SFT ONLY</span></div>
+        <div class="panel-head"><span>SCHEMATIC AUDIT · 250 CELLS</span><span id="auditStatus">SFT ONLY</span></div>
         <div class="panel-body">
           <div class="audit-grid" id="auditGrid"></div>
           <div class="audit-metrics">
@@ -234,7 +234,7 @@
             <button class="btn primary" id="rlApply">Apply RL rewards →</button>
             <button class="btn" id="rlReset">Reset audit</button>
           </div>
-          <p class="lab-note">The grid is a rule demonstration, not a model run: the printed percentages are the paper's 2,000-sample audit results (88% → 99.6%), while the 200 cells only illustrate how the two rewards remove format and label failures.</p>
+          <p class="lab-note">The 250-cell grid is a scaled rule demonstration, not a model run: 30/250 = 88.0% before RL and 1/250 = 99.6% after RL, matching the proportions of the paper's 2,000-sample audit (88% → 99.6%).</p>
         </div>
       </div>
     </div>
@@ -278,10 +278,10 @@
           </div>
           <div class="spec-col">
             <div class="spec-tag">§4.1–4.2 · CEPL</div>
-            <h4>What is frozen, what is reset</h4>
+            <h4>What is inherited, what is reset</h4>
             <ul class="spec-list">
               <li><b>Stage 1 (VEP)</b> full-parameter SFT on CoT text only; sharpens the vision encoder on spoofing artifacts.</li>
-              <li><b>Stage 2 (MJT)</b> keep the Stage-1 encoder; restore connector and LLM to original pretrained weights; attach LoRA to the LLM and train CoT + binary labels jointly.</li>
+              <li><b>Stage 2 (MJT)</b> retain the Stage-1 vision encoder; restore connector and LLM to original pretrained weights; attach LoRA to the LLM and train CoT + binary labels jointly.</li>
               <li><b>Optional Stage 3 (RL)</b> tested in Table 2: AUC rises slightly (96.59 → 96.82) while HTER is 7.80 vs. 7.65.</li>
             </ul>
           </div>
@@ -291,7 +291,7 @@
             <div class="formula" style="margin-top:0">
               <b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]<br>
               <b>r_fmt</b> = 1[output matches all six XML tags]<br>
-              <b>policy</b> = SFT caption model + RL on <i>unlabeled</i> target-corpus images, with KL penalty to the frozen SFT reference
+              <b>policy</b> = SFT caption model + RL on <i>unlabeled</i> target-corpus images, with KL penalty to the fixed SFT reference
             </div>
             <p>A 2,000-sample held-out audit gives 88% → 99.6% label agreement, which makes the 982K Silver set usable.</p>
           </div>
@@ -344,11 +344,11 @@
           <div class="panel-body"><table class="mini-table" id="roseTable"></table></div>
         </div>
         <div class="panel">
-          <div class="panel-head"><span>FOUR-DOMAIN LEAVE-ONE-OUT</span><span>APPENDIX TABLE 10</span></div>
+          <div class="panel-head"><span>FOUR-DOMAIN LEAVE-ONE-OUT</span><span>APPENDIX TABLE 7</span></div>
           <div class="panel-body"><table class="mini-table" id="dgTable"></table></div>
         </div>
         <div class="panel">
-          <div class="panel-head"><span>RESOLUTION &amp; DATA-SCALE ABLATIONS</span><span>APPENDIX TABLES 5 / 6</span></div>
+          <div class="panel-head"><span>COT &amp; RL ANNOTATION ABLATIONS</span><span>TABLE 3 · APPENDIX TABLES 10 / 11</span></div>
           <div class="panel-body"><table class="mini-table" id="ablTable"></table></div>
         </div>
       </div>
@@ -365,7 +365,7 @@
       <div>
         <div class="overline">From generated tokens to a continuous FAS score</div>
         <h2 class="sec-title">The <em>first-token</em> decision boundary</h2>
-        <p class="sec-kicker">AUC and HTER need continuous confidence, not hard "real/fake" strings. With beam = 1 decoding, the paper reads the Yes/No logits of the first generated token. Because the question asks whether spoofing is present, ℓ_No corresponds to a real face. Drag the sliders or click the plane to move the decision point.</p>
+        <p class="sec-kicker">AUC and HTER need continuous confidence, not hard "real/fake" strings. With beam = 1 decoding, the paper reads the Yes/No logits of the first generated token and defines p_real = exp(ℓ_No) / (exp(ℓ_No) + exp(ℓ_Yes)) (Eq. 2). Under the paper's Yes = spoof convention, ℓ_No is the real-face logit. Drag the sliders or click the plane to move the decision point.</p>
       </div>
     </div>
     <div class="dec-layout reveal">
@@ -383,7 +383,7 @@
             <div class="p" id="pBig">0.9576</div>
             <div class="verdict" id="verdict">PREDICTION: REAL</div>
           </div>
-          <p class="lab-note">Try ℓ_No = −2.0, ℓ_Yes = −1.9: a tiny 0.1 logit margin flips the verdict, which is why logit-level scoring is needed for ROC curves.</p>
+          <p class="lab-note">Inference note: the Yes = spoof / No = real reading follows Eq. (2); the paper does not print the exact question wording in the main text. Try ℓ_No = −2.0, ℓ_Yes = −1.9: a tiny 0.1 logit margin flips the verdict, which is why logit-level scoring is needed for ROC curves.</p>
         </div>
       </div>
     </div>
@@ -442,7 +442,9 @@
                Hou, Saihui and Ma, Long and Pei, Renwang and He, Zhaofeng},
   booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision
                and Pattern Recognition (CVPR)},
+  month     = {June},
   year      = {2026},
+  pages     = {33566--33576},
   eprint    = {2506.01783},
   archivePrefix = {arXiv},
   primaryClass  = {cs.CV},
