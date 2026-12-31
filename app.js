@@ -996,9 +996,9 @@
     slide("04 / DATA QC · §3.3 &amp; APPENDIX 2.1 / 3.4", "How 88% became <em>99.6%</em> annotation accuracy",
       `<div class="deck-grid two">
          ${cell("TWO VERIFIABLE REWARDS", "r_acc + r_fmt", "<ul><li><b>r_acc</b> = 1[regex(&lt;Conclusion&gt;) == ground-truth label]</li><li><b>r_fmt</b> = 1[output matches all six XML tags]</li><li>KL penalty to the fixed SFT reference</li></ul>", "mint")}
-         ${cell("2,000-SAMPLE AUDIT", "88% → 99.6%", "<ul><li>No learned judge model, no human-in-the-loop per sample</li><li>Unlocks 982K Silver annotations for CEPL</li></ul>", "mint")}
+         ${cell("2,000-SAMPLE AUDIT", "88% → 99.6%", "<ul><li>No learned judge model, no human-in-the-loop per sample</li><li>Makes the 982K Silver set usable for CEPL</li></ul>", "mint")}
        </div>
-       <div class="deck-lead">Rule-checkable rewards turn a noisy caption model into a scalable annotation engine — the quiet enabler behind the 1.08M corpus.</div>`),
+       <div class="deck-lead">Rule-checkable rewards turn a noisy caption model into a scalable annotation engine — that is what allowed the corpus to grow to 1.08M.</div>`),
 
     slide("05 / TRAINING · §4.1–4.2 CEPL", "Separate <em>learning to see</em> from learning to decide",
       `<div class="deck-grid">
@@ -1027,7 +1027,7 @@
     slide("08 / SCORE &amp; LIMITS · EQ. (2)", "From generated tokens to a <em>continuous score</em>",
       `<div class="deck-grid two">
          ${cell("FIRST-TOKEN LOGITS · BEAM = 1", "p_real = σ(ℓ_No − ℓ_Yes)", "<p>Eq. (2) assigns ℓ_No to the real class and ℓ_Yes to spoof (inferred from the formula; exact question wording is not printed). Continuous p_real makes ROC / AUC / HTER computation possible; the interactive plane is in Section 07.</p>", "mint")}
-         ${cell("HONEST LIMITS", "Not reproduced", "<p>Source datasets bound demographic diversity; rare subtypes such as Adultdull remain small; model weights and training code are not released. This page provides analysis, diagrams and verified published results rather than model inference.</p>")}
+         ${cell("LIMITS", "Not reproduced", "<p>Source datasets bound demographic diversity; rare subtypes such as Adultdull remain small; model weights and training code are not released. This page provides analysis, diagrams and verified published results rather than model inference.</p>")}
        </div>
        <div class="deck-lead">Paper: arxiv.org/abs/2506.01783 &nbsp;·&nbsp; Official dataset: github.com/zhanghl0/FaceCoT &nbsp;·&nbsp; Press ESC to return to the interactive page.</div>`)
   ];

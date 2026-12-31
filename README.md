@@ -17,7 +17,7 @@ Honglu Zhang<sup>1,\*</sup> · Zhiqin Fang<sup>2,\*</sup> · Ningning Zhao<sup>1
 .
 ├── index.html                      # semantic page structure (English only)
 ├── styles.css                      # design system + responsive layout
-├── data.js                         # single source of quantitative truth, with source map
+├── data.js                         # all quantitative values used by the page, with per-block source map
 ├── app.js                          # procedural SVG/Canvas graphics + interactive modules
 ├── assets/
 │   ├── facecot_walkthrough.mp4     # original 12 s, 1280 x 720 explanatory animation
@@ -61,9 +61,9 @@ Every quantitative value in `data.js` is transcribed from **arXiv:2506.01783v3 (
 
 Derived deltas, probabilities and chart geometry are computed on the client. Where the published "Avg." column of a baseline differs from the arithmetic mean of its 11 per-dataset entries, the published value is preserved and an on-page audit note explains the discrepancy.
 
-## Scope and honesty note
+## Scope note
 
-The official repository has not released model weights or training code at the time of writing, so this page does **not** claim any model reproduction. It follows the "difficult-to-reproduce" route in the assignment: method decomposition, equation-level specification, original diagrams, interactive analysis of published tables, and an original explanatory animation. CoT excerpts, illustrative caption cases, textures and schematic grids were created for this page and are explicitly labelled as illustrative.
+The official repository has not released model weights or training code at the time of writing, so there is no trained model to run here. This page sticks to what can be checked against the paper: method decomposition, equation-level specification, original diagrams, interactive reading of the published tables, and an original explanatory animation. CoT excerpts, illustrative caption cases, textures and schematic grids were written or drawn for this page and are labelled as illustrative.
 
 ## Local preview
 

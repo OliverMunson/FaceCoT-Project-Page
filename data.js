@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FaceCoT / Project Page — single source of quantitative truth
+   FaceCoT / Project Page — all quantitative values used by the page
    Paper: "Harnessing Chain-of-Thought Reasoning in Multimodal Large Language
    Models for Face Anti-Spoofing", Zhang et al., CVPR 2026,
    arXiv:2506.01783v3 (01 Mar 2026). https://arxiv.org/abs/2506.01783
